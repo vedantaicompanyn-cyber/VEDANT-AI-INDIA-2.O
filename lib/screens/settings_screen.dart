@@ -29,6 +29,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chat = context.watch<ChatState>();
+    final av = context.watch<AssistantState>();
     final a = chat.agent;
 
     return Scaffold(
@@ -107,6 +108,44 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 );
               }),
+              _section('VOICE FEATURES', a.c1),
+              GlassCard(
+                radius: 22,
+                border: a.c1,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  secondary: Icon(Icons.record_voice_over, color: a.c1),
+                  title: const Text('Hands-free mode'),
+                  subtitle: const Text(
+                      'Jawab ke baad mic khud chalu. "Ruko" bolke band karo.'),
+                  value: av.handsFree,
+                  activeColor: a.c1,
+                  onChanged: (v) => av.setHandsFree(v),
+                ),
+              ),
+              const SizedBox(height: 10),
+              GlassCard(
+                radius: 22,
+                padding: const EdgeInsets.all(16),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Voice commands',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    SizedBox(height: 8),
+                    Text(
+                      '• "WhatsApp kholo", "YouTube chalao", "Maps kholo"\n'
+                      '• "Message bhejo ki main late hoon"\n'
+                      '• "9876543210 ko message bhejo ki kal milte hain"\n'
+                      '• "SMS bhejo ki call karna"\n'
+                      '• "Yaad rakh meri car red hai"',
+                      style: TextStyle(
+                          color: Colors.white60, fontSize: 12.5, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
               _section('AWAAZ  •  ${a.name}', a.c1),
               GlassCard(
                 radius: 22,
