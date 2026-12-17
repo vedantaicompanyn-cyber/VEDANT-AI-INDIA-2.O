@@ -51,6 +51,16 @@ jobs:
           open(p, 'w').write(s)
           EOF
 
+      - name: Impeller band karo (black screen fix)
+        run: |
+          python3 - <<'EOF'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          meta = '<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n        <activity'
+          s = s.replace('<activity', meta, 1)
+          open(p, 'w').write(s)
+          EOF
+
       - name: Release lint band karo
         run: |
           python3 - <<'EOF'
