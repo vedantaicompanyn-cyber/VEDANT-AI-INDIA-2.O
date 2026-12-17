@@ -1,0 +1,22 @@
+name: jarvis_app
+description: JARVIS AI Assistant
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.2
+  google_fonts: ^6.2.1
+  http: ^1.2.2
+  url_launcher: ^6.3.1
+  speech_to_text: ^7.0.0
+  flutter_tts: ^4.2.0
+  shared_preferences: ^2.3.2
+  webview_flutter: ^4.10.0
+
+flutter:
+  uses-material-design: true
