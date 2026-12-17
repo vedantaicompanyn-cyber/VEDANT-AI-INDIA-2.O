@@ -4,6 +4,7 @@ import '../models/agents.dart';
 import '../models/message.dart';
 import '../state/chat_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 
 String _fmt(DateTime t) {
   String two(int n) => n.toString().padLeft(2, '0');
@@ -23,23 +24,37 @@ class HistoryScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text('HISTORY',
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 4,
-                      color: a.c1)),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 2),
+              child: Text('HISTORY', style: orbitron(size: 22, color: a.c1)),
             ),
-            TabBar(
-              indicatorColor: a.c1,
-              labelColor: a.c1,
-              unselectedLabelColor: Colors.white54,
-              tabs: const [
-                Tab(text: 'App History'),
-                Tab(text: 'Smart Memory'),
-              ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text('Teri baatein aur yaadein',
+                  style: TextStyle(color: Colors.white54, fontSize: 12.5)),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: GlassCard(
+                radius: 18,
+                padding: const EdgeInsets.all(4),
+                child: TabBar(
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicator: BoxDecoration(
+                    color: a.c1.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: a.c1.withOpacity(0.6)),
+                  ),
+                  labelColor: a.c1,
+                  unselectedLabelColor: Colors.white54,
+                  tabs: const [
+                    Tab(height: 38, text: 'App History'),
+                    Tab(height: 38, text: 'Smart Memory'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             const Expanded(
               child: TabBarView(
                 children: [_HistoryList(), MemoryView()],
@@ -55,36 +70,60 @@ class HistoryScreen extends StatelessWidget {
 class _HistoryList extends StatelessWidget {
   const _HistoryList();
 
-  void _showChat(BuildContext context, ChatSession s) {
+  void _showChat(BuildContext context, ChatSession s, Agent ag) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF0C1322),
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.7,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: s.messages
-              .map((m) => Align(
-                    alignment:
-                        m.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      padding: const EdgeInsets.all(10),
-                      constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.75),
-                      decoration: BoxDecoration(
-                        color: m.isUser
-                            ? AppColors.secondary.withOpacity(0.5)
-                            : AppColors.glass,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(m.text),
-                    ),
-                  ))
-              .toList(),
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(ag.name, style: orbitron(size: 15, color: ag.c1)),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                children: s.messages
+                    .map((m) => Align(
+                          alignment: m.isUser
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 10),
+                            constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.of(context).size.width * 0.75),
+                            decoration: BoxDecoration(
+                              color: m.isUser
+                                  ? ag.c2.withOpacity(0.45)
+                                  : Colors.white.withOpacity(0.07),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                  color: m.isUser
+                                      ? Colors.white12
+                                      : ag.c1.withOpacity(0.35)),
+                            ),
+                            child: Text(m.text),
+                          ),
+                        ))
+                    .toList(),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -109,33 +148,107 @@ class _HistoryList extends StatelessWidget {
 
     if (items.isEmpty) {
       return const Center(
-          child: Text('Abhi koi history nahi',
-              style: TextStyle(color: Colors.white54)));
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.history, size: 56, color: Colors.white24),
+            SizedBox(height: 10),
+            Text('Abhi koi history nahi',
+                style: TextStyle(color: Colors.white54)),
+          ],
+        ),
+      );
     }
 
     return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
       itemCount: items.length,
       itemBuilder: (_, i) {
         final s = items[i];
         final isCurrent = hasCurrent && i == 0;
         final ag = kAgents.firstWhere((x) => x.id == s.agentId,
             orElse: () => kAgents.first);
-        final tile = ListTile(
-          leading: CircleAvatar(
-            backgroundColor: ag.c1.withOpacity(0.2),
-            child: Text(ag.name[0], style: TextStyle(color: ag.c1)),
+
+        final card = GlassCard(
+          radius: 20,
+          border: ag.c1,
+          padding: const EdgeInsets.all(12),
+          onTap: () => _showChat(context, s, ag),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [
+                    ag.c1.withOpacity(0.45),
+                    ag.c2.withOpacity(0.45)
+                  ]),
+                ),
+                child: Center(
+                  child: Text(ag.name[0],
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 17)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(
+                        '${ag.name}  •  ${_fmt(s.time)}  •  ${s.messages.length} msgs',
+                        style: const TextStyle(
+                            fontSize: 11.5, color: Colors.white54)),
+                  ],
+                ),
+              ),
+              if (isCurrent)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: ag.c1.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: ag.c1.withOpacity(0.6)),
+                  ),
+                  child: Text('LIVE',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: ag.c1)),
+                )
+              else
+                const Icon(Icons.chevron_right, color: Colors.white38),
+            ],
           ),
-          title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-              '${isCurrent ? "Abhi ki chat • " : ""}${ag.name} • ${_fmt(s.time)}'),
-          onTap: () => _showChat(context, s),
         );
-        if (isCurrent) return tile;
-        return Dismissible(
-          key: ObjectKey(s),
-          background: Container(color: Colors.red.withOpacity(0.5)),
-          onDismissed: (_) => chat.deleteSession(s),
-          child: tile,
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: isCurrent
+              ? card
+              : Dismissible(
+                  key: ObjectKey(s),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Icon(Icons.delete_outline),
+                  ),
+                  onDismissed: (_) => chat.deleteSession(s),
+                  child: card,
+                ),
         );
       },
     );
@@ -145,10 +258,23 @@ class _HistoryList extends StatelessWidget {
 class MemoryScreen extends StatelessWidget {
   const MemoryScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Smart Memory')),
-        body: const MemoryView(),
-      );
+  Widget build(BuildContext context) {
+    final a = context.watch<ChatState>().agent;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(title: const Text('SMART MEMORY')),
+      body: AuroraBackground(
+        c1: a.c1,
+        c2: a.c2,
+        child: const SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(top: 56),
+            child: MemoryView(),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MemoryView extends StatelessWidget {
@@ -159,6 +285,8 @@ class MemoryView extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0C1322),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('Nayi yaad'),
         content: TextField(
           controller: ctrl,
@@ -174,7 +302,7 @@ class MemoryView extends StatelessWidget {
               chat.addMemory(ctrl.text);
               Navigator.pop(dctx);
             },
-            child: const Text('Save'),
+            child: Text('Save', style: TextStyle(color: chat.agent.c1)),
           ),
         ],
       ),
@@ -184,45 +312,86 @@ class MemoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chat = context.watch<ChatState>();
+    final a = chat.agent;
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(
-            'Bolo: "yaad rakh meri car red hai" ya neeche + dabao.',
-            style: TextStyle(color: Colors.white54, fontSize: 12.5),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: GlassCard(
+            radius: 18,
+            border: a.c1,
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Icon(Icons.psychology_outlined, color: a.c1),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Bolo: "yaad rakh meri car red hai" ya neeche Yaad jodo dabao.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12.5),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        Row(
-          children: [
-            TextButton.icon(
-              onPressed: () => _add(context, chat),
-              icon: const Icon(Icons.add),
-              label: const Text('Yaad jodo'),
-            ),
-            const Spacer(),
-            if (chat.memories.isNotEmpty)
-              TextButton(
-                onPressed: chat.clearMemory,
-                child: const Text('Clear all',
-                    style: TextStyle(color: Colors.redAccent)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              GlassCard(
+                radius: 16,
+                border: a.c1,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                onTap: () => _add(context, chat),
+                child: Row(
+                  children: [
+                    Icon(Icons.add, size: 18, color: a.c1),
+                    const SizedBox(width: 6),
+                    Text('Yaad jodo', style: TextStyle(color: a.c1)),
+                  ],
+                ),
               ),
-          ],
+              const Spacer(),
+              Text('${chat.memories.length} yaadein',
+                  style: const TextStyle(color: Colors.white38, fontSize: 12)),
+              if (chat.memories.isNotEmpty)
+                TextButton(
+                  onPressed: chat.clearMemory,
+                  child: const Text('Clear all',
+                      style: TextStyle(color: Colors.redAccent)),
+                ),
+            ],
+          ),
         ),
+        const SizedBox(height: 4),
         Expanded(
           child: chat.memories.isEmpty
               ? const Center(
                   child: Text('Abhi kuch yaad nahi',
                       style: TextStyle(color: Colors.white54)))
               : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   children: chat.memories
-                      .map((m) => ListTile(
-                            leading: Icon(Icons.psychology_outlined,
-                                color: chat.agent.c1),
-                            title: Text(m),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => chat.removeMemory(m),
+                      .map((m) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: GlassCard(
+                              radius: 18,
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.bolt, color: a.c1, size: 18),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(m)),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 20),
+                                    onPressed: () => chat.removeMemory(m),
+                                  ),
+                                ],
+                              ),
                             ),
                           ))
                       .toList(),
