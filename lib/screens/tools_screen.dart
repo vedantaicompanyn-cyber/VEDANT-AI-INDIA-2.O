@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/chat_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/premium_sheet.dart';
 import 'builder_screen.dart';
 import 'history_screen.dart';
@@ -89,17 +90,50 @@ class _ToolsScreenState extends State<ToolsScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-            child: Text('TOOLS',
-                style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 4,
-                    color: chat.agent.c1)),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 2),
+            child: Text('TOOLS', style: orbitron(size: 22, color: chat.agent.c1)),
           ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Text('Tumhare AI ke superpowers',
+                style: TextStyle(color: Colors.white54, fontSize: 12.5)),
+          ),
+          if (!chat.premium)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: GlassCard(
+                radius: 20,
+                border: AppColors.gold,
+                padding: const EdgeInsets.all(14),
+                gradient: LinearGradient(colors: [
+                  AppColors.gold.withOpacity(0.18),
+                  Colors.transparent
+                ]),
+                onTap: () => showUpgradeSheet(context),
+                child: const Row(
+                  children: [
+                    Icon(Icons.workspace_premium, color: AppColors.gold),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Premium unlock karo',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text('Sab agents aur builders ek saath',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: Colors.white60)),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: AppColors.gold),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: GridView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 14,
@@ -110,49 +144,63 @@ class _ToolsScreenState extends State<ToolsScreen>
               itemBuilder: (_, i) {
                 final t = _tools[i];
                 final locked = t.premium && !chat.premium;
-                return GestureDetector(
+                return GlassCard(
+                  radius: 24,
+                  border: t.color,
+                  padding: const EdgeInsets.all(14),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [t.color.withOpacity(0.18), Colors.transparent],
+                  ),
                   onTap: () => _open(context, t, chat.premium),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.glass,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: t.color.withOpacity(0.5)),
-                      boxShadow: [
-                        BoxShadow(
-                            color: t.color.withOpacity(0.16), blurRadius: 18)
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            AnimatedBuilder(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: t.color.withOpacity(0.12),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: t.color.withOpacity(0.25),
+                                    blurRadius: 14)
+                              ],
+                            ),
+                            child: AnimatedBuilder(
                               animation: _c,
                               builder: (_, __) => CustomPaint(
-                                size: const Size(64, 64),
+                                size: const Size(56, 56),
                                 painter: ToolPainter(t.id, _c.value, t.color),
                               ),
                             ),
-                            if (locked)
-                              const Icon(Icons.lock,
-                                  color: AppColors.gold, size: 20),
-                          ],
-                        ),
-                        const Spacer(),
-                        Text(t.title,
-                            style: const TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 2),
-                        Text(t.sub,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 11.5, color: Colors.white54)),
-                      ],
-                    ),
+                          ),
+                          if (t.premium) const ProBadge(),
+                        ],
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(t.title,
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w600)),
+                          ),
+                          if (locked)
+                            const Icon(Icons.lock,
+                                color: AppColors.gold, size: 16),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(t.sub,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Colors.white54)),
+                    ],
                   ),
                 );
               },
