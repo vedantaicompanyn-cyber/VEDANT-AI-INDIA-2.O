@@ -4,6 +4,7 @@ import '../models/agents.dart';
 import '../state/assistant_state.dart';
 import '../state/chat_state.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/orb.dart';
 import '../widgets/premium_sheet.dart';
 
@@ -42,6 +43,44 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  Widget _agentPill(ChatState chat, Agent ag) {
+    final locked = ag.premium && !chat.premium;
+    final sel = chat.agent.id == ag.id;
+    return GestureDetector(
+      onTap: () {
+        if (locked) {
+          showUpgradeSheet(context);
+        } else {
+          chat.setAgent(ag);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: sel ? ag.c1.withOpacity(0.2) : Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+              color: sel ? ag.c1 : Colors.white.withOpacity(0.14)),
+        ),
+        child: Row(
+          children: [
+            if (locked) ...[
+              const Icon(Icons.lock, size: 13, color: AppColors.gold),
+              const SizedBox(width: 4),
+            ],
+            Text(ag.name,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: sel ? ag.c1 : Colors.white70)),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chat = context.watch<ChatState>();
@@ -61,29 +100,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        children: kAgents.map((ag) {
-                          final locked = ag.premium && !chat.premium;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              avatar: locked
-                                  ? const Icon(Icons.lock,
-                                      size: 14, color: AppColors.gold)
-                                  : null,
-                              label: Text(ag.name),
-                              selected: chat.agent.id == ag.id,
-                              selectedColor: ag.c1.withOpacity(0.28),
-                              onSelected: (_) {
-                                if (locked) {
-                                  showUpgradeSheet(context);
-                                } else {
-                                  chat.setAgent(ag);
-                                }
-                              },
-                            ),
-                          );
-                        }).toList(),
+                            horizontal: 14, vertical: 10),
+                        children:
+                            kAgents.map((ag) => _agentPill(chat, ag)).toList(),
                       ),
                     ),
                     IconButton(
@@ -96,11 +115,20 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: chat.messages.isEmpty
                     ? Center(
-                        child: Text('${a.name} se kuch bhi poochho...',
-                            style: const TextStyle(color: Colors.white54)))
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Orb(state: OrbState.idle, agent: a, size: 190),
+                            Text(a.name, style: orbitron(size: 18, color: a.c1)),
+                            const SizedBox(height: 6),
+                            Text('${a.name} se kuch bhi poochho...',
+                                style: const TextStyle(color: Colors.white54)),
+                          ],
+                        ),
+                      )
                     : ListView.builder(
                         controller: _scroll,
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         itemCount: chat.messages.length + (chat.loading ? 1 : 0),
                         itemBuilder: (_, i) {
                           if (i == chat.messages.length) {
@@ -113,38 +141,52 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        minLines: 1,
-                        maxLines: 4,
-                        onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(
-                          hintText: 'Message likho...',
-                          filled: true,
-                          fillColor: AppColors.glass,
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: GlassCard(
+                  radius: 30,
+                  border: a.c1,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _ctrl,
+                          minLines: 1,
+                          maxLines: 4,
+                          onSubmitted: (_) => _send(),
+                          decoration: const InputDecoration(
+                            hintText: 'Message likho...',
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
                           ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.mic, color: a.c1),
-                      onPressed: () =>
-                          context.read<AssistantState>().toggleMic(),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.send, color: a.c1),
-                      onPressed: _send,
-                    ),
-                  ],
+                      IconButton(
+                        icon: Icon(Icons.mic, color: a.c1),
+                        onPressed: () =>
+                            context.read<AssistantState>().toggleMic(),
+                      ),
+                      GestureDetector(
+                        onTap: _send,
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient:
+                                LinearGradient(colors: [a.c1, a.c2]),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: a.c1.withOpacity(0.4), blurRadius: 12)
+                            ],
+                          ),
+                          child: const Icon(Icons.arrow_upward,
+                              color: Colors.black, size: 22),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -191,26 +233,39 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final maxW = MediaQuery.of(context).size.width * 0.78;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+        constraints: BoxConstraints(maxWidth: maxW),
         decoration: BoxDecoration(
           gradient: isUser
               ? LinearGradient(colors: [
-                  agent.c2.withOpacity(0.9),
-                  agent.c2.withOpacity(0.5),
+                  agent.c1.withOpacity(0.55),
+                  agent.c2.withOpacity(0.55),
                 ])
               : null,
-          color: isUser ? null : AppColors.glass,
-          borderRadius: BorderRadius.circular(20),
-          border:
-              isUser ? null : Border.all(color: agent.c1.withOpacity(0.5)),
+          color: isUser ? null : Colors.white.withOpacity(0.07),
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(20),
+            topRight: const Radius.circular(20),
+            bottomLeft: Radius.circular(isUser ? 20 : 5),
+            bottomRight: Radius.circular(isUser ? 5 : 20),
+          ),
+          border: Border.all(
+              color: isUser
+                  ? Colors.white.withOpacity(0.2)
+                  : agent.c1.withOpacity(0.4)),
+          boxShadow: [
+            BoxShadow(
+                color: (isUser ? agent.c2 : agent.c1).withOpacity(0.15),
+                blurRadius: 14)
+          ],
         ),
-        child: SelectableText(text, style: const TextStyle(fontSize: 15)),
+        child: SelectableText(text,
+            style: const TextStyle(fontSize: 15, height: 1.35)),
       ),
     );
   }
@@ -254,6 +309,10 @@ class _TypingDotsState extends State<_TypingDots>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: widget.color.withOpacity(0.3 + 0.7 * (1 - v)),
+                  boxShadow: [
+                    BoxShadow(
+                        color: widget.color.withOpacity(0.5), blurRadius: 6)
+                  ],
                 ),
               );
             }),
