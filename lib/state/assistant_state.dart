@@ -1,15 +1,23 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/voice_profiles.dart';
 import '../services/command_service.dart';
 import '../services/voice_service.dart';
 import 'chat_state.dart';
 
 enum OrbState { idle, listening, thinking, speaking }
 
-class AssistantState extends ChangeNotifier {
+class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
   AssistantState(this.chat) {
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
+
+  static const _wakeWords = [
+    'jarvis', 'jarvas', 'friday', 'vedant', 'vedanta',
+    'जार्विस', 'जारविस', 'फ्राइडे', 'फ्रायडे', 'वेदांत',
+  ];
 
   final ChatState chat;
   final VoiceService voice = VoiceService();
@@ -17,13 +25,23 @@ class AssistantState extends ChangeNotifier {
   OrbState orb = OrbState.idle;
   String transcript = '';
   bool handsFree = false;
+  bool wakeMode = false;
+  bool _wakeActive = false;
   bool _cancelled = false;
+  bool _bgPaused = false;
+
+  bool get wakeListening => _wakeActive;
+
+  double get _rate => VoiceProfile.of(chat.agent).applyRate(chat.rate);
+  double get _pitch => VoiceProfile.of(chat.agent).applyPitch(chat.pitch);
 
   Future<void> _load() async {
     try {
       final p = await SharedPreferences.getInstance();
       handsFree = p.getBool('handsFree') ?? false;
+      wakeMode = p.getBool('wakeMode') ?? false;
       notifyListeners();
+      if (wakeMode) _startWake();
     } catch (_) {}
   }
 
@@ -36,12 +54,159 @@ class AssistantState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> setWakeMode(bool v) async {
+    wakeMode = v;
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool('wakeMode', v);
+    } catch (_) {}
+    if (v) {
+      _startWake();
+    } else if (_wakeActive) {
+      _wakeActive = false;
+      await voice.stopAll();
+      notifyListeners();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.paused) {
+      _bgPaused = true;
+      if (_wakeActive) {
+        _wakeActive = false;
+        voice.stopAll();
+        notifyListeners();
+      }
+      if (orb != OrbState.idle) stop();
+    } else if (s == AppLifecycleState.resumed) {
+      _bgPaused = false;
+      if (wakeMode && orb == OrbState.idle) _startWake();
+    }
+  }
+
+  bool _hasWake(String t) {
+    final l = t.toLowerCase();
+    return _wakeWords.any(l.contains);
+  }
+
+  String _strip(String t) {
+    var s = t;
+    final l = t.toLowerCase();
+    for (final w in _wakeWords) {
+      final i = l.indexOf(w);
+      if (i >= 0) {
+        s = t.substring(0, i) + t.substring(i + w.length);
+        break;
+      }
+    }
+    return s
+        .replaceFirst(
+            RegExp(r'^[\s,]*(hey|hi|ok|okay|हे|ओके)?[\s,]*',
+                caseSensitive: false),
+            '')
+        .trim();
+  }
+
+  Future<void> _startWake() async {
+    if (!wakeMode || _bgPaused || orb != OrbState.idle || _wakeActive) return;
+    _wakeActive = true;
+    notifyListeners();
+
+    final ok = await voice.init();
+    if (!ok) {
+      _wakeActive = false;
+      wakeMode = false;
+      notifyListeners();
+      return;
+    }
+    if (!wakeMode || orb != OrbState.idle) {
+      _wakeActive = false;
+      notifyListeners();
+      return;
+    }
+
+    voice.locale = chat.locale;
+    voice.onStatus = (s) {
+      if (s != 'done' && s != 'notListening') return;
+      if (orb == OrbState.idle && _wakeActive) {
+        _wakeActive = false;
+        notifyListeners();
+        Future.delayed(const Duration(milliseconds: 600), _startWake);
+      } else if (orb == OrbState.listening) {
+        Future.delayed(const Duration(milliseconds: 900), () {
+          if (orb == OrbState.listening && !_cancelled) stop();
+        });
+      }
+    };
+    voice.onError = (_) {
+      if (orb == OrbState.idle && _wakeActive) {
+        _wakeActive = false;
+        notifyListeners();
+        Future.delayed(const Duration(milliseconds: 1500), _startWake);
+      } else if (orb == OrbState.listening) {
+        stop();
+      }
+    };
+
+    await voice.listen(onPartial: _wakePartial, onFinal: _wakeFinal);
+  }
+
+  void _wakePartial(String t) {
+    if (orb == OrbState.idle && _hasWake(t)) {
+      _wakeActive = false;
+      _cancelled = false;
+      orb = OrbState.listening;
+      final s = _strip(t);
+      transcript = s.isEmpty ? 'Ji, boliye...' : s;
+      notifyListeners();
+    } else if (orb == OrbState.listening && t.isNotEmpty) {
+      final s = _strip(t);
+      if (s.isNotEmpty) {
+        transcript = s;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _wakeFinal(String t) async {
+    if (orb == OrbState.idle && !_hasWake(t)) return;
+    final rest = _strip(t);
+    _wakeActive = false;
+    if (orb == OrbState.idle) {
+      _cancelled = false;
+      orb = OrbState.listening;
+      notifyListeners();
+    }
+    if (rest.isEmpty) {
+      await _greet();
+    } else {
+      await _handleFinal(rest);
+    }
+  }
+
+  Future<void> _greet() async {
+    final p = VoiceProfile.of(chat.agent);
+    final g = chat.locale == 'hi_IN' ? p.greetHi : p.greetEn;
+    orb = OrbState.speaking;
+    transcript = g;
+    notifyListeners();
+    await voice.speak(g, rate: _rate, pitch: _pitch);
+    if (_cancelled) return;
+    await _listen();
+  }
+
   Future<void> toggleMic() async {
     if (orb != OrbState.idle) {
       await stop();
       return;
     }
     _cancelled = false;
+    if (_wakeActive) {
+      _wakeActive = false;
+      await voice.stopAll();
+    }
     await _listen();
   }
 
@@ -66,7 +231,8 @@ class AssistantState extends ChangeNotifier {
     }
 
     orb = OrbState.listening;
-    transcript = handsFree ? 'Sun raha hoon (hands-free)...' : 'Sun raha hoon...';
+    transcript =
+        handsFree ? 'Sun raha hoon (hands-free)...' : 'Sun raha hoon...';
     notifyListeners();
 
     voice.locale = chat.locale;
@@ -102,7 +268,7 @@ class AssistantState extends ChangeNotifier {
       orb = OrbState.speaking;
       transcript = cmd.reply;
       notifyListeners();
-      await voice.speak(cmd.reply, rate: chat.rate, pitch: chat.pitch);
+      await voice.speak(cmd.reply, rate: _rate, pitch: _pitch);
       if (_cancelled) return;
       await cmd.run();
       await stop();
@@ -120,7 +286,7 @@ class AssistantState extends ChangeNotifier {
     transcript = reply;
     notifyListeners();
 
-    await voice.speak(reply, rate: chat.rate, pitch: chat.pitch);
+    await voice.speak(reply, rate: _rate, pitch: _pitch);
     if (_cancelled) return;
 
     if (handsFree) {
@@ -132,9 +298,13 @@ class AssistantState extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelled = true;
+    _wakeActive = false;
     await voice.stopAll();
     orb = OrbState.idle;
     transcript = '';
     notifyListeners();
+    if (wakeMode && !_bgPaused) {
+      Future.delayed(const Duration(milliseconds: 700), _startWake);
+    }
   }
 }
