@@ -8,7 +8,8 @@ import '../widgets/premium_sheet.dart';
 import 'builder_screen.dart';
 import 'history_screen.dart';
 import 'open_apps_screen.dart';
-import 'settings_screen.dart';
+import 'theme_picker_screen.dart';
+import 'vision_screen.dart';
 
 const double _tau = 2 * pi;
 
@@ -21,7 +22,7 @@ class ToolDef {
 }
 
 const _tools = <ToolDef>[
-  ToolDef('vision', 'Camera Vision', 'Camera dikha ke pucho', AppColors.primary,
+  ToolDef('vision', 'Camera Vision', 'Photo dikha ke pucho', AppColors.primary,
       premium: true),
   ToolDef('app', 'App Builder', 'Idea se app code', AppColors.secondary,
       premium: true),
@@ -32,7 +33,7 @@ const _tools = <ToolDef>[
   ToolDef('messages', 'Messages', 'SMS, WhatsApp, Instagram', Color(0xFF25D366)),
   ToolDef('apps', 'Open Apps', 'App turant kholo', AppColors.secondary),
   ToolDef('memory', 'Smart Memory', 'Yaadein dekho / mitao', AppColors.primary),
-  ToolDef('theme', 'Theme & Agent', 'Rang aur style badlo', AppColors.gold),
+  ToolDef('theme', 'Theme', 'Neon, AMOLED, Minimal', AppColors.gold),
 ];
 
 class ToolsScreen extends StatefulWidget {
@@ -60,6 +61,9 @@ class _ToolsScreenState extends State<ToolsScreen>
     }
     Widget page;
     switch (t.id) {
+      case 'vision':
+        page = const VisionScreen();
+        break;
       case 'app':
         page = const BuilderScreen(isWeb: false);
         break;
@@ -74,7 +78,7 @@ class _ToolsScreenState extends State<ToolsScreen>
         page = const MemoryScreen();
         break;
       case 'theme':
-        page = const SettingsScreen();
+        page = const ThemePickerScreen();
         break;
       default:
         page = _SoonScreen(tool: t);
