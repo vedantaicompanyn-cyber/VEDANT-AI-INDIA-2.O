@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'app_shell.dart';
 import 'state/assistant_state.dart';
 import 'state/chat_state.dart';
+import 'state/theme_state.dart';
 import 'theme.dart';
 
 void main() {
@@ -32,6 +33,7 @@ void main() {
       providers: [
         ChangeNotifierProvider<ChatState>.value(value: chat),
         ChangeNotifierProvider<AssistantState>.value(value: assistant),
+        ChangeNotifierProvider<ThemeState>(create: (_) => ThemeState()),
       ],
       child: const JarvisApp(),
     ));
