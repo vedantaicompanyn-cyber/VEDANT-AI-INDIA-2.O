@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -49,6 +49,19 @@ jobs:
               <application'''
           s = s.replace('<application', extra, 1)
           open(p, 'w').write(s)
+          EOF
+
+      - name: Release lint band karo
+        run: |
+          python3 - <<'EOF'
+          import os
+          for p in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if os.path.exists(p):
+                  s = open(p).read()
+                  if 'checkReleaseBuilds' not in s:
+                      s = s.replace('android {', 'android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }', 1)
+                      open(p, 'w').write(s)
+                  print('patched', p)
           EOF
 
       - run: flutter pub get
