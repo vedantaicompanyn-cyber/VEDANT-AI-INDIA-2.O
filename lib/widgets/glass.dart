@@ -1,5 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../state/theme_state.dart';
 import '../theme.dart';
 
 class AuroraBackground extends StatelessWidget {
@@ -8,35 +10,44 @@ class AuroraBackground extends StatelessWidget {
   const AuroraBackground(
       {super.key, required this.c1, required this.c2, required this.child});
 
-  Widget _blob(Color c, double s) => IgnorePointer(
+  Widget _blob(Color c, double s, double a) => IgnorePointer(
         child: Container(
           width: s,
           height: s,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: RadialGradient(
-                colors: [c.withOpacity(0.30), c.withOpacity(0.0)]),
+                colors: [c.withOpacity(a), c.withOpacity(0.0)]),
           ),
         ),
       );
 
   @override
   Widget build(BuildContext context) {
+    final st = context.watch<ThemeState>().style;
+    final List<Color> bg = st == 1
+        ? const [Colors.black, Colors.black, Colors.black]
+        : st == 2
+            ? const [Color(0xFF0B1020), Color(0xFF0B1020), Color(0xFF080C18)]
+            : const [Color(0xFF0A1226), AppColors.bg, Color(0xFF04060B)];
+    final glow = st == 1 ? 0.14 : 0.30;
+
     return Stack(
       children: [
         Positioned.fill(
           child: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFF0A1226), AppColors.bg, Color(0xFF04060B)],
+                colors: bg,
               ),
             ),
           ),
         ),
-        Positioned(top: -120, left: -90, child: _blob(c1, 340)),
-        Positioned(bottom: -150, right: -110, child: _blob(c2, 380)),
+        if (st != 2) Positioned(top: -120, left: -90, child: _blob(c1, 340, glow)),
+        if (st != 2)
+          Positioned(bottom: -150, right: -110, child: _blob(c2, 380, glow)),
         Positioned.fill(child: child),
       ],
     );
