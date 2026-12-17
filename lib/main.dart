@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_shell.dart';
@@ -6,15 +7,37 @@ import 'state/chat_state.dart';
 import 'theme.dart';
 
 void main() {
-  final chat = ChatState();
-  final assistant = AssistantState(chat);
-  runApp(MultiProvider(
-    providers: [
-      ChangeNotifierProvider<ChatState>.value(value: chat),
-      ChangeNotifierProvider<AssistantState>.value(value: assistant),
-    ],
-    child: const JarvisApp(),
-  ));
+  runZonedGuarded(() {
+    WidgetsFlutterBinding.ensureInitialized();
+
+    ErrorWidget.builder = (FlutterErrorDetails d) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Material(
+            color: Colors.black,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'App Error:\n${d.exceptionAsString()}',
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    final chat = ChatState();
+    final assistant = AssistantState(chat);
+    runApp(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ChatState>.value(value: chat),
+        ChangeNotifierProvider<AssistantState>.value(value: assistant),
+      ],
+      child: const JarvisApp(),
+    ));
+  }, (error, stack) {
+    debugPrint('Unhandled error: $error');
+  });
 }
 
 class JarvisApp extends StatelessWidget {
