@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 class GeminiService {
   static const _apiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const model = 'gemini-2.5-flash';
+  static const model = 'gemini-3.5-flash-lite';
 
   Future<String> send({
     required List<Map<String, String>> history,
