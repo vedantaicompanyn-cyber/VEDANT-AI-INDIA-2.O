@@ -36,6 +36,7 @@ class Agent {
   final String id, name, tagline, prompt;
   final bool premium;
   final AgentSkin skin;
+  final double rate, pitch;
   const Agent({
     required this.id,
     required this.name,
@@ -43,6 +44,8 @@ class Agent {
     required this.prompt,
     required this.skin,
     this.premium = false,
+    this.rate = 0.5,
+    this.pitch = 1.0,
   });
 
   Color get c1 => skin.acc;
@@ -75,6 +78,8 @@ const List<Agent> kAgents = [
     name: 'Jarvis',
     tagline: 'Calm, witty AI butler',
     premium: true,
+    pitch: 0.8,
+    rate: 0.46,
     skin: AgentSkin(
       kind: 'jarvis',
       acc: Color(0xFF6FE7FF),
@@ -92,6 +97,8 @@ const List<Agent> kAgents = [
     name: 'Friday',
     tagline: 'Quick, friendly, always ready',
     premium: true,
+    pitch: 1.25,
+    rate: 0.54,
     skin: AgentSkin(
       kind: 'friday',
       acc: Color(0xFFFF9A3D),
@@ -109,6 +116,7 @@ const List<Agent> kAgents = [
     name: 'Vision',
     tagline: 'Thoughtful, gentle, wise',
     premium: true,
+    rate: 0.44,
     skin: AgentSkin(
       kind: 'vision',
       acc: Color(0xFF45E6A8),
@@ -126,6 +134,8 @@ const List<Agent> kAgents = [
     name: 'Ultron',
     tagline: 'Cold, sharp, dramatic',
     premium: true,
+    pitch: 0.7,
+    rate: 0.45,
     skin: AgentSkin(
       kind: 'ultron',
       acc: Color(0xFFFF4A5A),
@@ -142,6 +152,8 @@ const List<Agent> kAgents = [
     id: 'karen',
     name: 'Karen',
     tagline: 'Upbeat and super efficient',
+    pitch: 1.15,
+    rate: 0.55,
     skin: AgentSkin(
       kind: 'karen',
       acc: Color(0xFF7DFFD9),
