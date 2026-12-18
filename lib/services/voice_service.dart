@@ -101,6 +101,7 @@ class VoiceService {
   Future<void> listen({
     required void Function(String) onPartial,
     required void Function(String) onFinal,
+    bool continuous = false,
   }) async {
     if (!_ready) {
       final ok = await init();
@@ -117,8 +118,8 @@ class VoiceService {
       if (_stt.isListening) await _stt.cancel();
       await _stt.listen(
         localeId: _pick(locale),
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 3),
+        listenFor: Duration(seconds: continuous ? 120 : 30),
+        pauseFor: Duration(seconds: continuous ? 10 : 3),
         listenOptions: SpeechListenOptions(
           partialResults: true,
           cancelOnError: false,
@@ -188,7 +189,9 @@ class VoiceService {
       {
         'model': 'gemini-3.8-flash-tts',
         'speech': {
-          'voiceConfig': {'voice': geminiVoice}
+          'voiceConfig': {
+            'prebuiltVoiceConfig': {'voiceName': geminiVoice}
+          }
         },
       },
       {
