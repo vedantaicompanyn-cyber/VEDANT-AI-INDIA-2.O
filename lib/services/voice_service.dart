@@ -6,6 +6,8 @@ class VoiceService {
   final FlutterTts _tts = FlutterTts();
   bool _ready = false;
   bool _fired = false;
+  String _last = '';
+  void Function(String)? _onFinal;
 
   String locale = 'hi_IN';
   void Function(String)? onStatus;
@@ -16,14 +18,42 @@ class VoiceService {
     if (_ready) return true;
     try {
       _ready = await _stt.initialize(
-        onStatus: (s) => onStatus?.call(s),
+        onStatus: _handleStatus,
         onError: (e) => onError?.call(e.errorMsg),
       );
+      if (_ready) await _resolveLocale();
       await _tts.awaitSpeakCompletion(true);
     } catch (_) {
       _ready = false;
     }
     return _ready;
+  }
+
+  Future<void> _resolveLocale() async {
+    try {
+      final list = await _stt.locales();
+      final ids = list.map((l) => l.localeId.replaceAll('-', '_')).toList();
+      if (ids.contains(locale)) return;
+      for (final c in ['hi_IN', 'en_IN', 'en_US']) {
+        if (ids.contains(c)) {
+          locale = c;
+          return;
+        }
+      }
+      final sys = await _stt.systemLocale();
+      if (sys != null) locale = sys.localeId.replaceAll('-', '_');
+    } catch (_) {}
+  }
+
+  void _handleStatus(String s) {
+    onStatus?.call(s);
+    if ((s == 'done' || s == 'notListening') &&
+        !_fired &&
+        _last.trim().isNotEmpty &&
+        _onFinal != null) {
+      _fired = true;
+      _onFinal!(_last);
+    }
   }
 
   Future<List<Map<String, String>>> loadVoices() async {
@@ -55,20 +85,31 @@ class VoiceService {
     required void Function(String) onPartial,
     required void Function(String) onFinal,
   }) async {
+    if (!_ready) {
+      final ok = await init();
+      if (!ok) {
+        onError?.call('stt_not_ready');
+        return;
+      }
+    }
     _fired = false;
+    _last = '';
+    _onFinal = onFinal;
     try {
       await _tts.stop();
+      if (_stt.isListening) await _stt.cancel();
       await _stt.listen(
         localeId: locale,
         listenFor: const Duration(seconds: 30),
         pauseFor: const Duration(seconds: 3),
         listenOptions: SpeechListenOptions(
           partialResults: true,
-          cancelOnError: true,
+          cancelOnError: false,
           listenMode: ListenMode.dictation,
         ),
         onResult: (r) {
           final t = r.recognizedWords;
+          _last = t;
           if (r.finalResult) {
             if (_fired) return;
             _fired = true;
@@ -108,6 +149,9 @@ class VoiceService {
   }
 
   Future<void> stopAll() async {
+    _fired = true;
+    _onFinal = null;
+    _last = '';
     try {
       await _stt.cancel();
       await _tts.stop();
