@@ -7,6 +7,7 @@ class VoiceService {
   bool _ready = false;
   bool _fired = false;
   String _last = '';
+  List<String> _localeIds = [];
   void Function(String)? _onFinal;
 
   String locale = 'hi_IN';
@@ -21,7 +22,13 @@ class VoiceService {
         onStatus: _handleStatus,
         onError: (e) => onError?.call(e.errorMsg),
       );
-      if (_ready) await _resolveLocale();
+      if (_ready) {
+        try {
+          final list = await _stt.locales();
+          _localeIds =
+              list.map((l) => l.localeId.replaceAll('-', '_')).toList();
+        } catch (_) {}
+      }
       await _tts.awaitSpeakCompletion(true);
     } catch (_) {
       _ready = false;
@@ -29,20 +36,13 @@ class VoiceService {
     return _ready;
   }
 
-  Future<void> _resolveLocale() async {
-    try {
-      final list = await _stt.locales();
-      final ids = list.map((l) => l.localeId.replaceAll('-', '_')).toList();
-      if (ids.contains(locale)) return;
-      for (final c in ['hi_IN', 'en_IN', 'en_US']) {
-        if (ids.contains(c)) {
-          locale = c;
-          return;
-        }
-      }
-      final sys = await _stt.systemLocale();
-      if (sys != null) locale = sys.localeId.replaceAll('-', '_');
-    } catch (_) {}
+  String _pick(String want) {
+    final w = want.replaceAll('-', '_');
+    if (_localeIds.isEmpty || _localeIds.contains(w)) return w;
+    for (final c in ['hi_IN', 'en_IN', 'en_US']) {
+      if (_localeIds.contains(c)) return c;
+    }
+    return _localeIds.first;
   }
 
   void _handleStatus(String s) {
@@ -99,7 +99,7 @@ class VoiceService {
       await _tts.stop();
       if (_stt.isListening) await _stt.cancel();
       await _stt.listen(
-        localeId: locale,
+        localeId: _pick(locale),
         listenFor: const Duration(seconds: 30),
         pauseFor: const Duration(seconds: 3),
         listenOptions: SpeechListenOptions(
