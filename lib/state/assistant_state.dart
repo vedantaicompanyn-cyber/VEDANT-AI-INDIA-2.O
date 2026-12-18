@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/voice_profiles.dart';
 import '../services/clock_service.dart';
 import '../services/command_service.dart';
+import '../services/phone_service.dart';
 import '../services/voice_service.dart';
 import 'chat_state.dart';
 
@@ -299,6 +300,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
 
     final dynamic cmd = ClockService.parse(t) ??
+        PhoneService.parse(t) ??
         CommandService.parse(t, hindi: chat.locale == 'hi_IN');
     if (cmd != null) {
       final String reply = cmd.reply as String;
