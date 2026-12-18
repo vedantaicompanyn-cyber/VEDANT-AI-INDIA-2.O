@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/chat_state.dart';
@@ -8,55 +8,194 @@ import '../widgets/premium_sheet.dart';
 import 'builder_screen.dart';
 import 'history_screen.dart';
 import 'open_apps_screen.dart';
-import 'theme_picker_screen.dart';
 import 'vision_screen.dart';
 
-const double _tau = 2 * pi;
-
-class ToolDef {
+class _T {
   final String id, title, sub;
+  final IconData icon;
+  final Color c1, c2;
+  final bool pro, soon;
+  const _T(this.id, this.title, this.sub, this.icon, this.c1, this.c2,
+      {this.pro = false, this.soon = false});
+}
+
+const _app = _T('app', 'App Builder', 'Idea se poora Flutter app code',
+    Icons.code_rounded, Color(0xFFFFC24A), Color(0xFFFF8A3D),
+    pro: true);
+const _web = _T('web', 'Website Builder', 'Website banao, live preview dekho',
+    Icons.language_rounded, Color(0xFF8B7CFF), Color(0xFF3D6BFF),
+    pro: true);
+const _vision = _T('vision', 'Camera Vision', 'Photo dikha ke pucho',
+    Icons.center_focus_strong_rounded, Color(0xFF45E6A8), Color(0xFFE8C65A),
+    pro: true);
+const _phone = _T('phone', 'Phone Control', 'Torch, volume, brightness',
+    Icons.smartphone_rounded, Color(0xFF6FE7FF), Color(0xFF2B8CFF),
+    soon: true);
+const _media = _T('media', 'Media Control', 'Play, pause, next',
+    Icons.graphic_eq_rounded, Color(0xFFFF6FB5), Color(0xFFFF3D9A),
+    soon: true);
+const _msgs = _T('messages', 'Messages', 'SMS, WhatsApp, Instagram',
+    Icons.chat_bubble_outline_rounded, Color(0xFF25D366), Color(0xFF128C7E));
+const _memory = _T('memory', 'Smart Memory', 'Yaadein dekho aur mitao',
+    Icons.psychology_alt_outlined, Color(0xFFFFC24A), Color(0xFFE8B4A0));
+const _apps = _T('apps', 'Open Apps', 'App turant kholo',
+    Icons.apps_rounded, Color(0xFF9DB7FF), Color(0xFF6B7BFF));
+
+class ToolPainter extends CustomPainter {
+  final String kind;
+  final double t;
   final Color color;
-  final bool premium;
-  const ToolDef(this.id, this.title, this.sub, this.color,
-      {this.premium = false});
-}
-
-const _tools = <ToolDef>[
-  ToolDef('vision', 'Camera Vision', 'Photo dikha ke pucho', AppColors.primary,
-      premium: true),
-  ToolDef('app', 'App Builder', 'Idea se app code', AppColors.secondary,
-      premium: true),
-  ToolDef('web', 'Website Builder', 'Website + live preview', AppColors.accent,
-      premium: true),
-  ToolDef('phone', 'Phone Control', 'Wi-Fi, brightness, DND', Color(0xFF7CFFCB)),
-  ToolDef('media', 'Media Control', 'Play, pause, volume', AppColors.accent),
-  ToolDef('messages', 'Messages', 'SMS, WhatsApp, Instagram', Color(0xFF25D366)),
-  ToolDef('apps', 'Open Apps', 'App turant kholo', AppColors.secondary),
-  ToolDef('memory', 'Smart Memory', 'Yaadein dekho / mitao', AppColors.primary),
-  ToolDef('theme', 'Theme', 'Neon, AMOLED, Minimal', AppColors.gold),
-];
-
-class ToolsScreen extends StatefulWidget {
-  const ToolsScreen({super.key});
-  @override
-  State<ToolsScreen> createState() => _ToolsScreenState();
-}
-
-class _ToolsScreenState extends State<ToolsScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(seconds: 3))
-    ..repeat();
+  ToolPainter(this.kind, this.t, this.color);
 
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    canvas.drawCircle(
+      c,
+      size.width * 0.3 + 2 * math.sin(t * 2 * math.pi),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = color,
+    );
+    canvas.drawCircle(c, 4, Paint()..color = color);
   }
 
-  void _open(BuildContext context, ToolDef t, bool premiumUser) {
-    if (t.premium && !premiumUser) {
+  @override
+  bool shouldRepaint(ToolPainter old) => true;
+}
+
+class _CodeLines extends StatelessWidget {
+  final Color color;
+  const _CodeLines(this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    const w = [96.0, 62.0, 118.0, 74.0, 52.0];
+    const ind = [0.0, 14.0, 14.0, 28.0, 0.0];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(5, (i) {
+        return Padding(
+          padding: EdgeInsets.only(left: ind[i], bottom: 7),
+          child: Container(
+            width: w[i],
+            height: 6,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(3),
+              color: (i.isEven ? color : Colors.white)
+                  .withOpacity(i.isEven ? 0.75 : 0.35),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  final _T t;
+  final bool big, featured;
+  final VoidCallback onTap;
+  const _Tile(
+      {required this.t,
+      required this.onTap,
+      this.big = false,
+      this.featured = false});
+
+  Widget _icon(double s) => Container(
+        width: s,
+        height: s,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: t.c1.withOpacity(0.18),
+          border: Border.all(color: t.c1.withOpacity(0.35)),
+        ),
+        child: Icon(t.icon, color: t.c1, size: s * 0.5),
+      );
+
+  Widget _badge() {
+    if (t.pro) return const ProBadge();
+    if (t.soon) return const SoonBadge();
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      radius: AppRadius.card,
+      padding: EdgeInsets.all(big ? 18 : 12),
+      border: t.c1,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          t.c1.withOpacity(featured ? 0.42 : 0.20),
+          t.c2.withOpacity(featured ? 0.16 : 0.05),
+        ],
+      ),
+      onTap: onTap,
+      child: big
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [_icon(46), const Spacer(), _badge()]),
+                if (featured)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: _CodeLines(t.c1),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                Text(t.title,
+                    style: sora(size: 19, weight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(t.sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: inter(size: 12.5, color: AppColors.textSecondary)),
+              ],
+            )
+          : Row(
+              children: [
+                _icon(38),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: sora(size: 13.5, weight: FontWeight.w600)),
+                      if (t.pro || t.soon) ...[
+                        const SizedBox(height: 4),
+                        _badge(),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class ToolsScreen extends StatelessWidget {
+  const ToolsScreen({super.key});
+
+  void _open(BuildContext context, _T t, bool premium) {
+    if (t.pro && !premium) {
       showUpgradeSheet(context);
+      return;
+    }
+    if (t.soon) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Jaldi aa raha hai')));
       return;
     }
     Widget page;
@@ -70,332 +209,81 @@ class _ToolsScreenState extends State<ToolsScreen>
       case 'web':
         page = const BuilderScreen(isWeb: true);
         break;
-      case 'apps':
-      case 'messages':
-        page = const OpenAppsScreen();
-        break;
       case 'memory':
         page = const MemoryScreen();
         break;
-      case 'theme':
-        page = const ThemePickerScreen();
-        break;
       default:
-        page = _SoonScreen(tool: t);
+        page = const OpenAppsScreen();
     }
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context) {
-    final chat = context.watch<ChatState>();
+    final premium = context.watch<ChatState>().premium;
+    const u = 84.0, g = 12.0;
+
+    Widget tile(_T t, {bool big = false, bool featured = false}) => _Tile(
+          t: t,
+          big: big,
+          featured: featured,
+          onTap: () => _open(context, t, premium),
+        );
+
     return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 2),
-            child: Text('TOOLS', style: orbitron(size: 22, color: chat.agent.c1)),
+            padding: const EdgeInsets.only(left: 4),
+            child: Text('Tools', style: sora(size: 32, weight: FontWeight.w700)),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 18),
             child: Text('Tumhare AI ke superpowers',
-                style: TextStyle(color: Colors.white54, fontSize: 12.5)),
+                style: inter(size: 13, color: AppColors.textSecondary)),
           ),
-          if (!chat.premium)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: GlassCard(
-                radius: 20,
-                border: AppColors.gold,
-                padding: const EdgeInsets.all(14),
-                gradient: LinearGradient(colors: [
-                  AppColors.gold.withOpacity(0.18),
-                  Colors.transparent
-                ]),
-                onTap: () => showUpgradeSheet(context),
-                child: const Row(
-                  children: [
-                    Icon(Icons.workspace_premium, color: AppColors.gold),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Premium unlock karo',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                          Text('Sab agents aur builders ek saath',
-                              style: TextStyle(
-                                  fontSize: 11.5, color: Colors.white60)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: AppColors.gold),
-                  ],
-                ),
-              ),
-            ),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 14,
-                childAspectRatio: 0.95,
-              ),
-              itemCount: _tools.length,
-              itemBuilder: (_, i) {
-                final t = _tools[i];
-                final locked = t.premium && !chat.premium;
-                return GlassCard(
-                  radius: 24,
-                  border: t.color,
-                  padding: const EdgeInsets.all(14),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [t.color.withOpacity(0.18), Colors.transparent],
-                  ),
-                  onTap: () => _open(context, t, chat.premium),
+          SizedBox(
+              height: u * 2 + g, child: tile(_app, big: true, featured: true)),
+          const SizedBox(height: g),
+          SizedBox(
+            height: u * 2 + g,
+            child: Row(
+              children: [
+                Expanded(child: tile(_web, big: true)),
+                const SizedBox(width: g),
+                Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: t.color.withOpacity(0.12),
-                              boxShadow: [
-                                BoxShadow(
-                                    color: t.color.withOpacity(0.25),
-                                    blurRadius: 14)
-                              ],
-                            ),
-                            child: AnimatedBuilder(
-                              animation: _c,
-                              builder: (_, __) => CustomPaint(
-                                size: const Size(56, 56),
-                                painter: ToolPainter(t.id, _c.value, t.color),
-                              ),
-                            ),
-                          ),
-                          if (t.premium) const ProBadge(),
-                        ],
-                      ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(t.title,
-                                style: const TextStyle(
-                                    fontSize: 15, fontWeight: FontWeight.w600)),
-                          ),
-                          if (locked)
-                            const Icon(Icons.lock,
-                                color: AppColors.gold, size: 16),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(t.sub,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11.5, color: Colors.white54)),
+                      Expanded(child: tile(_vision)),
+                      const SizedBox(height: g),
+                      Expanded(child: tile(_phone)),
                     ],
                   ),
-                );
-              },
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: g),
+          SizedBox(
+            height: u,
+            child: Row(children: [
+              Expanded(child: tile(_media)),
+              const SizedBox(width: g),
+              Expanded(child: tile(_msgs)),
+            ]),
+          ),
+          const SizedBox(height: g),
+          SizedBox(
+            height: u,
+            child: Row(children: [
+              Expanded(child: tile(_memory)),
+              const SizedBox(width: g),
+              Expanded(child: tile(_apps)),
+            ]),
           ),
         ],
       ),
     );
   }
-}
-
-class _SoonScreen extends StatelessWidget {
-  final ToolDef tool;
-  const _SoonScreen({required this.tool});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tool.title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.construction, size: 64, color: tool.color),
-              const SizedBox(height: 14),
-              Text('${tool.title} agle update me aayega',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17)),
-              const SizedBox(height: 8),
-              const Text(
-                  'Iske liye phone ki khaas permissions chahiye, jo alag charan me judengi.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white54)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class ToolPainter extends CustomPainter {
-  final String kind;
-  final double t;
-  final Color color;
-  ToolPainter(this.kind, this.t, this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final c = Offset(w / 2, h / 2);
-    final tt = t * _tau;
-    final st = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    final fill = Paint()..color = color;
-
-    switch (kind) {
-      case 'vision':
-        final r = Rect.fromLTWH(w * .15, h * .15, w * .7, h * .7);
-        const l = 10.0;
-        canvas.drawLine(r.topLeft, r.topLeft + const Offset(l, 0), st);
-        canvas.drawLine(r.topLeft, r.topLeft + const Offset(0, l), st);
-        canvas.drawLine(r.topRight, r.topRight + const Offset(-l, 0), st);
-        canvas.drawLine(r.topRight, r.topRight + const Offset(0, l), st);
-        canvas.drawLine(r.bottomLeft, r.bottomLeft + const Offset(l, 0), st);
-        canvas.drawLine(r.bottomLeft, r.bottomLeft + const Offset(0, -l), st);
-        canvas.drawLine(r.bottomRight, r.bottomRight + const Offset(-l, 0), st);
-        canvas.drawLine(r.bottomRight, r.bottomRight + const Offset(0, -l), st);
-        final y = c.dy + h * .28 * sin(tt);
-        canvas.drawLine(Offset(r.left + 4, y), Offset(r.right - 4, y), st);
-        canvas.drawCircle(c, 4, fill);
-        break;
-      case 'app':
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(
-                Rect.fromLTWH(w * .28, h * .06, w * .44, h * .88),
-                const Radius.circular(8)),
-            st);
-        for (int i = 0; i < 3; i++) {
-          final op = 0.3 + 0.7 * ((sin(tt - i * 1.3) + 1) / 2);
-          canvas.drawRRect(
-              RRect.fromRectAndRadius(
-                  Rect.fromLTWH(w * .36, h * (.18 + i * .24), w * .28, h * .16),
-                  const Radius.circular(4)),
-              Paint()..color = color.withOpacity(op));
-        }
-        break;
-      case 'web':
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(
-                Rect.fromLTWH(w * .06, h * .15, w * .88, h * .7),
-                const Radius.circular(6)),
-            st);
-        canvas.drawLine(Offset(w * .06, h * .3), Offset(w * .94, h * .3), st);
-        for (int i = 0; i < 3; i++) {
-          canvas.drawCircle(Offset(w * .15 + i * 7, h * .225), 2, fill);
-        }
-        final prog = (t * 1.5) % 1;
-        for (int i = 0; i < 3; i++) {
-          final f = (prog * 3 - i).clamp(0.0, 1.0).toDouble();
-          final y = h * (.45 + i * .12);
-          canvas.drawLine(
-              Offset(w * .16, y), Offset(w * .16 + w * .6 * f, y), st);
-        }
-        break;
-      case 'phone':
-        for (int i = 0; i < 3; i++) {
-          final p = (t + i / 3) % 1;
-          canvas.drawCircle(
-              c,
-              p * w * .48,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 2
-                ..color = color.withOpacity(1 - p));
-        }
-        canvas.drawCircle(c, 5, fill);
-        break;
-      case 'media':
-        for (int i = 0; i < 5; i++) {
-          final bh = h * (0.2 + 0.7 * sin(tt + i * 1.1).abs());
-          final x = w * (.14 + i * .17);
-          canvas.drawRRect(
-              RRect.fromRectAndRadius(
-                  Rect.fromLTWH(x, h - bh - h * .1, 7, bh),
-                  const Radius.circular(3)),
-              fill);
-        }
-        break;
-      case 'messages':
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(
-                Rect.fromLTWH(w * .08, h * .18, w * .55, h * .3),
-                const Radius.circular(10)),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2
-              ..color = color.withOpacity(0.4 + 0.6 * ((sin(tt) + 1) / 2)));
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(
-                Rect.fromLTWH(w * .37, h * .54, w * .55, h * .3),
-                const Radius.circular(10)),
-            Paint()
-              ..color =
-                  color.withOpacity(0.3 + 0.6 * ((sin(tt + pi) + 1) / 2)));
-        break;
-      case 'apps':
-        for (int i = 0; i < 3; i++) {
-          for (int j = 0; j < 3; j++) {
-            canvas.drawCircle(Offset(w * (.2 + i * .3), h * (.2 + j * .3)),
-                3.5 + 2.5 * sin(tt - (i + j) * 0.9), fill);
-          }
-        }
-        break;
-      case 'memory':
-        final pts = List.generate(5, (i) {
-          final a = tt * .5 + i * _tau / 5;
-          return c + Offset(cos(a), sin(a)) * (w * .32);
-        });
-        final thin = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = color.withOpacity(0.5);
-        for (final p in pts) {
-          canvas.drawLine(c, p, thin);
-        }
-        for (int i = 0; i < 5; i++) {
-          canvas.drawLine(pts[i], pts[(i + 1) % 5], thin);
-          canvas.drawCircle(pts[i], 3 + 1.5 * sin(tt + i), fill);
-        }
-        canvas.drawCircle(c, 5, fill);
-        break;
-      case 'theme':
-        for (int i = 0; i < 6; i++) {
-          final p = Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 7
-            ..color = HSVColor.fromAHSV(1, i * 60.0, 0.8, 1).toColor();
-          canvas.drawArc(Rect.fromCircle(center: c, radius: w * .3),
-              tt + i * _tau / 6, _tau / 6 - 0.08, false, p);
-        }
-        break;
-      default:
-        canvas.drawCircle(c, w * .3, st);
-    }
-  }
-
-  @override
-  bool shouldRepaint(ToolPainter old) => true;
 }
