@@ -30,11 +30,13 @@ class _Grain {
     final rnd = math.Random(7);
     final px = Uint8List(n * n * 4);
     for (var i = 0; i < n * n; i++) {
-      final c = rnd.nextBool() ? 20 : 0;
+      final r = rnd.nextInt(100);
+      final white = r < 30;
+      final c = white ? 9 : 0;
       px[i * 4] = c;
       px[i * 4 + 1] = c;
       px[i * 4 + 2] = c;
-      px[i * 4 + 3] = 20;
+      px[i * 4 + 3] = white ? 9 : (r < 65 ? 6 : 0);
     }
     final comp = Completer<ui.Image>();
     ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, comp.complete);
@@ -85,7 +87,7 @@ class _AuroraPainter extends CustomPainter {
     );
     if (d.style == 2) return;
 
-    final op = d.style == 1 ? 0.30 : 0.55;
+    final op = d.style == 1 ? 0.30 : 0.40;
     void blob(int i, Offset base, double r, double period, double phase) {
       final a = d.sec * 2 * math.pi / period + phase;
       final c = Offset(
