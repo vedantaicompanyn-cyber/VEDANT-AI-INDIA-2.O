@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -19,46 +17,6 @@ class _AuroraScope extends InheritedWidget {
   const _AuroraScope({required super.child});
   @override
   bool updateShouldNotify(covariant InheritedWidget oldWidget) => false;
-}
-
-class _Grain {
-  static Future<ui.Image>? _f;
-  static Future<ui.Image> get() => _f ??= _make();
-
-  static Future<ui.Image> _make() {
-    const n = 96;
-    final rnd = math.Random(7);
-    final px = Uint8List(n * n * 4);
-    for (var i = 0; i < n * n; i++) {
-      final r = rnd.nextInt(100);
-      final white = r < 30;
-      final c = white ? 9 : 0;
-      px[i * 4] = c;
-      px[i * 4 + 1] = c;
-      px[i * 4 + 2] = c;
-      px[i * 4 + 3] = white ? 9 : (r < 65 ? 6 : 0);
-    }
-    final comp = Completer<ui.Image>();
-    ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, comp.complete);
-    return comp.future;
-  }
-}
-
-class _GrainPainter extends CustomPainter {
-  final ui.Image img;
-  _GrainPainter(this.img);
-  @override
-  void paint(Canvas cv, Size size) {
-    cv.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = ImageShader(img, TileMode.repeated, TileMode.repeated,
-            Matrix4.identity().storage),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _GrainPainter old) => old.img != img;
 }
 
 class _AuroraDriver extends ChangeNotifier {
@@ -193,18 +151,6 @@ class _AuroraLayerState extends State<_AuroraLayer>
           Positioned.fill(
             child: RepaintBoundary(
               child: CustomPaint(painter: _AuroraPainter(_d)),
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: FutureBuilder<ui.Image>(
-                  future: _Grain.get(),
-                  builder: (_, snap) => snap.hasData
-                      ? CustomPaint(painter: _GrainPainter(snap.data!))
-                      : const SizedBox.shrink(),
-                ),
-              ),
             ),
           ),
           Positioned.fill(child: widget.child),
