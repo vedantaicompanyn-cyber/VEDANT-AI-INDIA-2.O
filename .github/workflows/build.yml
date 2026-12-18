@@ -77,9 +77,6 @@ jobs:
                   print('patched', p)
           EOF
 
-      - name: Manifest dikhao (check)
-        run: cat android/app/src/main/AndroidManifest.xml
-
       - run: flutter pub get
 
       - name: APK build
