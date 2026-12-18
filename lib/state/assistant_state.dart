@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/voice_profiles.dart';
+import '../services/clock_service.dart';
 import '../services/command_service.dart';
 import '../services/voice_service.dart';
 import 'chat_state.dart';
@@ -292,12 +293,14 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     orb = OrbState.thinking;
     notifyListeners();
 
-    final cmd = CommandService.parse(t, hindi: chat.locale == 'hi_IN');
+    final dynamic cmd = ClockService.parse(t) ??
+        CommandService.parse(t, hindi: chat.locale == 'hi_IN');
     if (cmd != null) {
+      final String reply = cmd.reply as String;
       orb = OrbState.speaking;
-      transcript = cmd.reply;
+      transcript = reply;
       notifyListeners();
-      await voice.speak(cmd.reply, rate: _rate, pitch: _pitch);
+      await voice.speak(reply, rate: _rate, pitch: _pitch);
       if (_cancelled) return;
       await cmd.run();
       await stop();
