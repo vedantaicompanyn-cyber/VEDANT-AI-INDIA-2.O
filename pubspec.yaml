@@ -1,14 +1,15 @@
 name: jarvis_app
-description: JARVIS AI Assistant
+description: VEDANT AI - Flutter AI assistant
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.3.0"
+  sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+
   provider: ^6.1.2
   google_fonts: ^6.2.1
   http: ^1.2.2
@@ -16,10 +17,17 @@ dependencies:
   speech_to_text: ^7.0.0
   flutter_tts: ^4.2.0
   shared_preferences: ^2.3.2
-  webview_flutter: ^4.10.0
+  webview_flutter: ^4.9.0
   image_picker: ^1.1.2
   audioplayers: ^6.1.0
+
   android_intent_plus: ^5.3.0
+  torch_light: ^2.0.0
+  volume_controller: ^3.7.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
