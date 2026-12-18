@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
@@ -21,6 +21,14 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: Android platform banao
         run: |
@@ -79,8 +87,14 @@ jobs:
 
       - run: flutter pub get
 
-      - name: APK build
-        run: flutter build apk --release --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY }}"
+      - name: APK build (3 koshishein)
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY }}" && exit 0
+            echo "Koshish $i fail hui, 60 second baad dobara..."
+            sleep 60
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
