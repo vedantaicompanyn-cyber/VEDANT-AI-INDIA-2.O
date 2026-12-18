@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../models/agents.dart';
 import '../models/message.dart';
 import '../state/assistant_state.dart';
 import '../state/chat_state.dart';
@@ -23,22 +22,24 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _searching = false;
   String _query = '';
 
-  void _scrollDown() {
+  void _down() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent + 80,
-            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+        _scroll.animateTo(_scroll.position.maxScrollExtent + 120,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOut);
       }
     });
   }
 
-  Future<void> _send() async {
-    final text = _ctrl.text;
+  Future<void> _send([String? preset]) async {
+    final text = (preset ?? _ctrl.text).trim();
+    if (text.isEmpty) return;
     _ctrl.clear();
     final f = context.read<ChatState>().sendMessage(text);
-    _scrollDown();
+    _down();
     await f;
-    _scrollDown();
+    _down();
   }
 
   Future<void> _speak(ChatState chat, String text) async {
@@ -54,45 +55,42 @@ class _ChatScreenState extends State<ChatScreen> {
     l.removeLast();
     final u = l.removeLast();
     chat.sendMessage(u.text);
-    _scrollDown();
+    _down();
   }
 
   void _showActions(ChatState chat, ChatMessage m) {
     final isLastAi = !m.isUser && identical(m, chat.messages.last);
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0C1322),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) => SafeArea(
+      builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(Icons.copy),
+              leading: const Icon(Icons.copy_rounded),
               title: const Text('Copy'),
               onTap: () {
                 Clipboard.setData(ClipboardData(text: m.text));
-                Navigator.pop(sheetCtx);
+                Navigator.pop(sheet);
                 ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Copy ho gaya')));
               },
             ),
             ListTile(
-              leading: const Icon(Icons.volume_up),
+              leading: const Icon(Icons.volume_up_rounded),
               title: const Text('Bol ke sunao'),
               onTap: () {
-                Navigator.pop(sheetCtx);
+                Navigator.pop(sheet);
                 _speak(chat, m.text);
               },
             ),
             if (isLastAi)
               ListTile(
-                leading: const Icon(Icons.refresh),
+                leading: const Icon(Icons.refresh_rounded),
                 title: const Text('Dobara jawab do'),
                 onTap: () {
-                  Navigator.pop(sheetCtx);
+                  Navigator.pop(sheet);
                   _regen(chat);
                 },
               ),
@@ -110,48 +108,43 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
-  Widget _agentPill(ChatState chat, Agent ag) {
-    final locked = ag.premium && !chat.premium;
-    final sel = chat.agent.id == ag.id;
-    return GestureDetector(
-      onTap: () {
-        if (locked) {
-          showUpgradeSheet(context);
-        } else {
-          chat.setAgent(ag);
-        }
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: sel ? ag.c1.withOpacity(0.2) : Colors.white.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(18),
-          border:
-              Border.all(color: sel ? ag.c1 : Colors.white.withOpacity(0.14)),
+  Widget _roundBtn(IconData icon, VoidCallback onTap) => Pressable(
+        minSize: 44,
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withOpacity(0.08),
+            border: Border.all(color: Colors.white.withOpacity(0.18)),
+          ),
+          child: Icon(icon, size: 20),
         ),
-        child: Row(
-          children: [
-            if (locked) ...[
-              const Icon(Icons.lock, size: 13, color: AppColors.gold),
-              const SizedBox(width: 4),
+      );
+
+  Widget _suggest(String t, IconData icon, Color c) => Expanded(
+        child: GlassCard(
+          radius: AppRadius.cardSm,
+          padding: const EdgeInsets.all(14),
+          onTap: () => _send(t),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: c),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(t,
+                    style: inter(size: 13.5, weight: FontWeight.w600)),
+              ),
             ],
-            Text(ag.name,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: sel ? ag.c1 : Colors.white70)),
-          ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   @override
   Widget build(BuildContext context) {
     final chat = context.watch<ChatState>();
-    final orb = context.watch<AssistantState>();
+    final av = context.watch<AssistantState>();
     final a = chat.agent;
 
     final all = chat.messages;
@@ -160,184 +153,198 @@ class _ChatScreenState extends State<ChatScreen> {
         : all
             .where((m) => m.text.toLowerCase().contains(_query.toLowerCase()))
             .toList();
-    final showTyping = chat.loading && _query.isEmpty;
+    final typing = chat.loading && _query.isEmpty;
 
     return SafeArea(
-      child: Stack(
+      child: Column(
         children: [
-          Column(
-            children: [
-              SizedBox(
-                height: 56,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        children:
-                            kAgents.map((ag) => _agentPill(chat, ag)).toList(),
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(_searching ? Icons.search_off : Icons.search),
-                      onPressed: () => setState(() {
-                        _searching = !_searching;
-                        if (!_searching) _query = '';
-                      }),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.add_comment_outlined),
-                      onPressed: chat.newChat,
-                    ),
-                  ],
-                ),
-              ),
-              if (_searching)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                  child: GlassCard(
-                    radius: 18,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: TextField(
-                      autofocus: true,
-                      onChanged: (v) => setState(() => _query = v),
-                      decoration: const InputDecoration(
-                        hintText: 'Chat me dhundho...',
-                        border: InputBorder.none,
-                        icon: Icon(Icons.search, size: 18),
-                      ),
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: all.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Orb(state: OrbState.idle, agent: a, size: 190),
-                            Text(a.name, style: orbitron(size: 18, color: a.c1)),
-                            const SizedBox(height: 6),
-                            Text('${a.name} se kuch bhi poochho...',
-                                style: const TextStyle(color: Colors.white54)),
-                          ],
-                        ),
-                      )
-                    : (msgs.isEmpty
-                        ? const Center(
-                            child: Text('Kuch nahi mila',
-                                style: TextStyle(color: Colors.white54)))
-                        : ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.all(14),
-                            itemCount: msgs.length + (showTyping ? 1 : 0),
-                            itemBuilder: (_, i) {
-                              if (i == msgs.length) {
-                                return _TypingDots(color: a.c1);
-                              }
-                              final m = msgs[i];
-                              return _Bubble(
-                                text: m.text,
-                                isUser: m.isUser,
-                                agent: a,
-                                onLongPress: () => _showActions(chat, m),
-                              );
-                            },
-                          )),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                child: GlassCard(
-                  radius: 30,
-                  border: a.c1,
-                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.image_outlined,
-                            color: Colors.white70),
-                        onPressed: () {
-                          if (!chat.premium) {
-                            showUpgradeSheet(context);
-                          } else {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const VisionScreen()));
-                          }
-                        },
-                      ),
-                      Expanded(
-                        child: TextField(
-                          controller: _ctrl,
-                          minLines: 1,
-                          maxLines: 4,
-                          onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
-                            hintText: 'Message likho...',
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.mic, color: a.c1),
-                        onPressed: () =>
-                            context.read<AssistantState>().toggleMic(),
-                      ),
-                      GestureDetector(
-                        onTap: _send,
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: [a.c1, a.c2]),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: a.c1.withOpacity(0.4), blurRadius: 12)
-                            ],
-                          ),
-                          child: const Icon(Icons.arrow_upward,
-                              color: Colors.black, size: 22),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (orb.orb != OrbState.idle)
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () => context.read<AssistantState>().stop(),
-                child: Container(
-                  color: AppColors.bg.withOpacity(0.94),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 16, 6),
+            child: Row(
+              children: [
+                Orb(state: av.orb, agent: a, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Orb(state: orb.orb, agent: a, size: 300),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(orb.transcript,
-                            textAlign: TextAlign.center,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 16)),
+                      Text(a.name,
+                          style: sora(size: 17, weight: FontWeight.w700)),
+                      Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(0xFF45E6A8)),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('Online · Hinglish',
+                              style: inter(
+                                  size: 11.5,
+                                  color: AppColors.textSecondary)),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      const Text('Band karne ke liye tap karo',
-                          style: TextStyle(color: Colors.white38)),
                     ],
+                  ),
+                ),
+                _roundBtn(
+                    _searching
+                        ? Icons.search_off_rounded
+                        : Icons.search_rounded, () {
+                  setState(() {
+                    _searching = !_searching;
+                    if (!_searching) _query = '';
+                  });
+                }),
+                const SizedBox(width: 8),
+                _roundBtn(Icons.add_comment_outlined, chat.newChat),
+              ],
+            ),
+          ),
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: GlassCard(
+                radius: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: TextField(
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: const InputDecoration(
+                    hintText: 'Chat me dhundho...',
+                    border: InputBorder.none,
+                    icon: Icon(Icons.search_rounded, size: 18),
                   ),
                 ),
               ),
             ),
+          Expanded(
+            child: all.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    children: [
+                      Center(
+                          child:
+                              Orb(state: OrbState.idle, agent: a, size: 170)),
+                      Center(
+                        child: Text('Kya madad karun?',
+                            style: sora(size: 22, weight: FontWeight.w700)),
+                      ),
+                      const SizedBox(height: 4),
+                      Center(
+                        child: Text('${a.name} se kuch bhi poochho',
+                            style: inter(
+                                size: 13, color: AppColors.textSecondary)),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(children: [
+                        _suggest('Aaj ka mausam', Icons.wb_sunny_outlined, a.c1),
+                        const SizedBox(width: 10),
+                        _suggest('Joke sunao', Icons.sentiment_very_satisfied,
+                            a.c2),
+                      ]),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        _suggest('Ek shayari sunao', Icons.auto_stories_outlined,
+                            a.c1),
+                        const SizedBox(width: 10),
+                        _suggest('Mujhe motivate karo',
+                            Icons.bolt_rounded, a.c2),
+                      ]),
+                    ],
+                  )
+                : (msgs.isEmpty
+                    ? Center(
+                        child: Text('Kuch nahi mila',
+                            style: inter(color: AppColors.textSecondary)))
+                    : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        itemCount: msgs.length + (typing ? 1 : 0),
+                        itemBuilder: (_, i) {
+                          if (i == msgs.length) {
+                            return _TypingDots(color: a.c1);
+                          }
+                          final m = msgs[i];
+                          return _Bubble(
+                            text: m.text,
+                            isUser: m.isUser,
+                            c1: a.c1,
+                            c2: a.c2,
+                            onLongPress: () => _showActions(chat, m),
+                          );
+                        },
+                      )),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: GlassCard(
+              radius: 30,
+              border: a.c1,
+              padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+              child: SizedBox(
+                height: 52,
+                child: Row(
+                  children: [
+                    Pressable(
+                      minSize: 44,
+                      onTap: () {
+                        if (!chat.premium) {
+                          showUpgradeSheet(context);
+                        } else {
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const VisionScreen()));
+                        }
+                      },
+                      child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(Icons.image_outlined, size: 22),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _ctrl,
+                        minLines: 1,
+                        maxLines: 3,
+                        onSubmitted: (_) => _send(),
+                        style: inter(size: 15),
+                        decoration: InputDecoration(
+                          hintText: 'Message likho...',
+                          hintStyle: inter(
+                              size: 15, color: AppColors.textSecondary),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    Pressable(
+                      minSize: 44,
+                      onTap: () => _send(),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(colors: [a.c1, a.c2]),
+                          boxShadow: [
+                            BoxShadow(
+                                color: a.c1.withOpacity(0.4), blurRadius: 14)
+                          ],
+                        ),
+                        child: const Icon(Icons.arrow_upward_rounded,
+                            color: AppColors.onAcc, size: 22),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -347,51 +354,52 @@ class _ChatScreenState extends State<ChatScreen> {
 class _Bubble extends StatelessWidget {
   final String text;
   final bool isUser;
-  final Agent agent;
+  final Color c1, c2;
   final VoidCallback onLongPress;
   const _Bubble({
     required this.text,
     required this.isUser,
-    required this.agent,
+    required this.c1,
+    required this.c2,
     required this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
-    final maxW = MediaQuery.of(context).size.width * 0.78;
+    final maxW = MediaQuery.of(context).size.width * 0.80;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
         onLongPress: onLongPress,
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 5),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           constraints: BoxConstraints(maxWidth: maxW),
           decoration: BoxDecoration(
-            gradient: isUser
-                ? LinearGradient(colors: [
-                    agent.c1.withOpacity(0.55),
-                    agent.c2.withOpacity(0.55),
-                  ])
-                : null,
+            gradient: isUser ? LinearGradient(colors: [c1, c2]) : null,
             color: isUser ? null : Colors.white.withOpacity(0.07),
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(20),
-              topRight: const Radius.circular(20),
-              bottomLeft: Radius.circular(isUser ? 20 : 5),
-              bottomRight: Radius.circular(isUser ? 5 : 20),
+              topLeft: const Radius.circular(22),
+              topRight: const Radius.circular(22),
+              bottomLeft: Radius.circular(isUser ? 22 : 6),
+              bottomRight: Radius.circular(isUser ? 6 : 22),
             ),
-            border: Border.all(
-                color: isUser
-                    ? Colors.white.withOpacity(0.2)
-                    : agent.c1.withOpacity(0.4)),
-            boxShadow: [
-              BoxShadow(
-                  color: (isUser ? agent.c2 : agent.c1).withOpacity(0.15),
-                  blurRadius: 14)
-            ],
+            border: isUser
+                ? null
+                : Border.all(color: Colors.white.withOpacity(0.14)),
+            boxShadow: isUser
+                ? [BoxShadow(color: c1.withOpacity(0.25), blurRadius: 16)]
+                : null,
           ),
-          child: Text(text, style: const TextStyle(fontSize: 15, height: 1.35)),
+          child: Text(
+            text,
+            style: inter(
+              size: 15,
+              height: 1.4,
+              weight: isUser ? FontWeight.w600 : FontWeight.w400,
+              color: isUser ? AppColors.onAcc : AppColors.textPrimary,
+            ),
+          ),
         ),
       ),
     );
@@ -436,10 +444,6 @@ class _TypingDotsState extends State<_TypingDots>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: widget.color.withOpacity(0.3 + 0.7 * (1 - v)),
-                  boxShadow: [
-                    BoxShadow(
-                        color: widget.color.withOpacity(0.5), blurRadius: 6)
-                  ],
                 ),
               );
             }),
