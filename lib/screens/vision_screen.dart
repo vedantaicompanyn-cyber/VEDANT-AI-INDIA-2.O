@@ -1,246 +1,160 @@
-import 'dart:typed_data';
-import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:provider/provider.dart';
-import '../services/gemini_service.dart';
-import '../state/assistant_state.dart';
-import '../state/chat_state.dart';
-import '../theme.dart';
-import '../widgets/glass.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
-class VisionScreen extends StatefulWidget {
-  const VisionScreen({super.key});
-  @override
-  State<VisionScreen> createState() => _VisionScreenState();
-}
+class VoiceService {
+  final SpeechToText _stt = SpeechToText();
+  final FlutterTts _tts = FlutterTts();
+  bool _ready = false;
+  bool _fired = false;
+  String _last = '';
+  List<String> _localeIds = [];
+  void Function(String)? _onFinal;
 
-class _VisionScreenState extends State<VisionScreen>
-    with SingleTickerProviderStateMixin {
-  final _picker = ImagePicker();
-  final _q = TextEditingController();
-  Uint8List? _bytes;
-  String _mime = 'image/jpeg';
-  String _answer = '';
-  bool _busy = false;
+  String locale = 'hi_IN';
+  void Function(String)? onStatus;
+  void Function(String)? onError;
+  List<Map<String, String>> voices = [];
 
-  late final AnimationController _scan = AnimationController(
-      vsync: this, duration: const Duration(seconds: 2))
-    ..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _scan.dispose();
-    _q.dispose();
-    super.dispose();
+  Future<bool> init() async {
+    if (_ready) return true;
+    try {
+      _ready = await _stt.initialize(
+        onStatus: _handleStatus,
+        onError: (e) => onError?.call(e.errorMsg),
+      );
+      if (_ready) {
+        try {
+          final list = await _stt.locales();
+          _localeIds =
+              list.map((l) => l.localeId.replaceAll('-', '_')).toList();
+        } catch (_) {}
+      }
+      await _tts.awaitSpeakCompletion(true);
+    } catch (_) {
+      _ready = false;
+    }
+    return _ready;
   }
 
-  Future<void> _pick(ImageSource src) async {
-    try {
-      final x = await _picker.pickImage(
-          source: src, maxWidth: 1280, imageQuality: 85);
-      if (x == null) return;
-      final b = await x.readAsBytes();
-      setState(() {
-        _bytes = b;
-        _answer = '';
-        _mime = x.mimeType ??
-            (x.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
-      });
-    } catch (e) {
-      setState(() => _answer = 'Photo nahi mili: $e');
+  String _pick(String want) {
+    final w = want.replaceAll('-', '_');
+    if (_localeIds.isEmpty || _localeIds.contains(w)) return w;
+    for (final c in ['hi_IN', 'en_IN', 'en_US']) {
+      if (_localeIds.contains(c)) return c;
+    }
+    return _localeIds.first;
+  }
+
+  void _handleStatus(String s) {
+    onStatus?.call(s);
+    if ((s == 'done' || s == 'notListening') &&
+        !_fired &&
+        _last.trim().isNotEmpty &&
+        _onFinal != null) {
+      _fired = true;
+      _onFinal!(_last);
     }
   }
 
-  Future<void> _ask() async {
-    if (_bytes == null || _busy) return;
-    FocusScope.of(context).unfocus();
-    final chat = context.read<ChatState>();
-    setState(() {
-      _busy = true;
-      _answer = '';
-    });
-    final q = _q.text.trim().isEmpty
-        ? 'Is photo me kya hai? Hinglish me saaf samjhao.'
-        : _q.text.trim();
-    final out = await GeminiService().askImage(
-      bytes: _bytes!,
-      mime: _mime,
-      question: q,
-      systemPrompt:
-          '${chat.agent.prompt}\nAnswer about the image clearly and briefly. Reply in the same language as the question (Hindi, English or Hinglish).',
-    );
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _answer = out;
-    });
+  Future<List<Map<String, String>>> loadVoices() async {
+    if (voices.isNotEmpty) return voices;
+    try {
+      final r = await _tts.getVoices;
+      final list = (r as List)
+          .map<Map<String, String>>(
+              (e) => {'name': '${e['name']}', 'locale': '${e['locale']}'})
+          .toList();
+      list.sort((a, b) {
+        final c = a['locale']!.compareTo(b['locale']!);
+        return c != 0 ? c : a['name']!.compareTo(b['name']!);
+      });
+      voices = list;
+    } catch (_) {}
+    return voices;
   }
 
-  Future<void> _speak() async {
-    final chat = context.read<ChatState>();
-    final av = context.read<AssistantState>();
-    await av.voice.init();
-    await av.voice.speak(_answer, rate: chat.rate, pitch: chat.pitch);
+  String? localeOf(String? name) {
+    if (name == null) return null;
+    for (final v in voices) {
+      if (v['name'] == name) return v['locale'];
+    }
+    return null;
   }
 
-  Widget _srcButton(IconData icon, String label, ImageSource src, Color c) {
-    return Expanded(
-      child: GlassCard(
-        radius: 18,
-        border: c,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        onTap: () => _pick(src),
-        child: Column(
-          children: [
-            Icon(icon, color: c),
-            const SizedBox(height: 4),
-            Text(label, style: TextStyle(color: c, fontSize: 12.5)),
-          ],
+  Future<void> listen({
+    required void Function(String) onPartial,
+    required void Function(String) onFinal,
+  }) async {
+    if (!_ready) {
+      final ok = await init();
+      if (!ok) {
+        onError?.call('stt_not_ready');
+        return;
+      }
+    }
+    _fired = false;
+    _last = '';
+    _onFinal = onFinal;
+    try {
+      await _tts.stop();
+      if (_stt.isListening) await _stt.cancel();
+      await _stt.listen(
+        localeId: _pick(locale),
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 3),
+        listenOptions: SpeechListenOptions(
+          partialResults: true,
+          cancelOnError: false,
+          listenMode: ListenMode.dictation,
         ),
-      ),
-    );
+        onResult: (r) {
+          final t = r.recognizedWords;
+          _last = t;
+          if (r.finalResult) {
+            if (_fired) return;
+            _fired = true;
+            onFinal(t);
+          } else {
+            onPartial(t);
+          }
+        },
+      );
+    } catch (_) {
+      onError?.call('listen_failed');
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final a = context.watch<ChatState>().agent;
+  Future<void> speak(
+    String text, {
+    double rate = 0.5,
+    double pitch = 1.0,
+    String? voiceName,
+  }) async {
+    try {
+      await _stt.stop();
+      String lang;
+      if (voiceName != null && voiceName.isNotEmpty) {
+        if (voices.isEmpty) await loadVoices();
+        lang = (localeOf(voiceName) ?? 'en-IN').replaceAll('_', '-');
+        await _tts.setLanguage(lang);
+        await _tts.setVoice({'name': voiceName, 'locale': lang});
+      } else {
+        final hasDeva = RegExp(r'[\u0900-\u097F]').hasMatch(text);
+        await _tts.setLanguage(hasDeva ? 'hi-IN' : locale.replaceAll('_', '-'));
+      }
+      await _tts.setSpeechRate(rate);
+      await _tts.setPitch(pitch);
+      await _tts.speak(text);
+    } catch (_) {}
+  }
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(title: const Text('CAMERA VISION')),
-      body: AuroraBackground(
-        c1: a.c1,
-        c2: a.c2,
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 56, 16, 28),
-            children: [
-              GlassCard(
-                radius: 24,
-                border: a.c1,
-                padding: EdgeInsets.zero,
-                child: SizedBox(
-                  height: 280,
-                  child: _bytes == null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.center_focus_strong,
-                                  size: 56, color: a.c1.withOpacity(0.7)),
-                              const SizedBox(height: 8),
-                              const Text('Photo lo ya gallery se chuno',
-                                  style: TextStyle(color: Colors.white54)),
-                            ],
-                          ),
-                        )
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Image.memory(_bytes!, fit: BoxFit.cover),
-                              if (_busy)
-                                AnimatedBuilder(
-                                  animation: _scan,
-                                  builder: (_, __) => Align(
-                                    alignment:
-                                        Alignment(0, -1 + 2 * _scan.value),
-                                    child: Container(
-                                      height: 3,
-                                      decoration: BoxDecoration(
-                                        color: a.c1,
-                                        boxShadow: [
-                                          BoxShadow(
-                                              color: a.c1.withOpacity(0.9),
-                                              blurRadius: 14)
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  _srcButton(
-                      Icons.photo_camera, 'Camera', ImageSource.camera, a.c1),
-                  const SizedBox(width: 12),
-                  _srcButton(Icons.photo_library_outlined, 'Gallery',
-                      ImageSource.gallery, a.c2),
-                ],
-              ),
-              const SizedBox(height: 14),
-              GlassCard(
-                radius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextField(
-                  controller: _q,
-                  minLines: 1,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    hintText: 'Kya poochna hai? (khali = "ye kya hai?")',
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [a.c1, a.c2]),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(color: a.c1.withOpacity(0.35), blurRadius: 16)
-                    ],
-                  ),
-                  child: TextButton.icon(
-                    onPressed: (_bytes == null || _busy) ? null : _ask,
-                    icon: const Icon(Icons.auto_awesome, color: Colors.black),
-                    label: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(_busy ? 'Dekh raha hoon...' : 'Poochho',
-                          style: const TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ),
-              ),
-              if (_answer.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                GlassCard(
-                  radius: 22,
-                  border: a.c1,
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SelectableText(_answer,
-                          style: const TextStyle(fontSize: 15, height: 1.4)),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: _speak,
-                          icon: Icon(Icons.volume_up, color: a.c1, size: 18),
-                          label: Text('Bol ke sunao',
-                              style: TextStyle(color: a.c1)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> stopAll() async {
+    _fired = true;
+    _onFinal = null;
+    _last = '';
+    try {
+      await _stt.cancel();
+      await _tts.stop();
+    } catch (_) {}
   }
 }
