@@ -16,7 +16,12 @@ class AppColors {
   static const textSecondary = Color(0xC7F5F3FA);
   static const muted = textSecondary;
   static const text = ivory;
+  static const textDim = textSecondary;
   static const onAcc = Color(0xFF14101E);
+
+  static const glass = Color(0x14FFFFFF);
+  static const glassBorder = Color(0x24FFFFFF);
+  static const border = Color(0x24FFFFFF);
 
   static const cyan = secondary;
   static const purple = Color(0xFF8B7CFF);
