@@ -5,8 +5,6 @@ import 'package:volume_controller/volume_controller.dart';
 import 'clock_service.dart';
 
 class PhoneService {
-  static bool _torchOn = false;
-
   static bool _has(String t, List<String> words) =>
       words.any((w) => t.contains(w));
 
@@ -21,6 +19,7 @@ class PhoneService {
       final v = _volume(t);
       if (v != null) return v;
     }
+
     if (_has(t, ['bluetooth', 'ब्लूटूथ'])) {
       return _settings('android.settings.BLUETOOTH_SETTINGS', 'Bluetooth');
     }
@@ -36,6 +35,37 @@ class PhoneService {
     if (_has(t, ['brightness', 'ब्राइटनेस'])) {
       return _settings('android.settings.DISPLAY_SETTINGS', 'Display aur brightness');
     }
+    if (_has(t, ['battery saver', 'power saving', 'बैटरी सेवर'])) {
+      return _settings('android.settings.BATTERY_SAVER_SETTINGS', 'Battery saver');
+    }
+    if (_has(t, ['do not disturb', 'dnd', 'silent mode', 'sound settings', 'साउंड'])) {
+      return _settings('android.settings.SOUND_SETTINGS', 'Sound aur Do Not Disturb');
+    }
+    if (_has(t, ['storage', 'स्टोरेज'])) {
+      return _settings('android.settings.INTERNAL_STORAGE_SETTINGS', 'Storage');
+    }
+    if (_has(t, ['nfc', 'एनएफसी'])) {
+      return _settings('android.settings.NFC_SETTINGS', 'NFC');
+    }
+    if (_has(t, ['date and time', 'date time', 'तारीख'])) {
+      return _settings('android.settings.DATE_SETTINGS', 'Date aur time');
+    }
+    if (_has(t, ['accessibility', 'एक्सेसिबिलिटी'])) {
+      return _settings('android.settings.ACCESSIBILITY_SETTINGS', 'Accessibility');
+    }
+    if (_has(t, ['app settings', 'all apps', 'installed apps'])) {
+      return _settings('android.settings.APPLICATION_SETTINGS', 'Apps');
+    }
+    if (_has(t, ['camera', 'कैमरा']) &&
+        _has(t, ['kholo', 'khol', 'open', 'खोल', 'chalu'])) {
+      return ClockCmd('Camera khol raha hoon.', () async {
+        try {
+          await const AndroidIntent(
+                  action: 'android.media.action.STILL_IMAGE_CAMERA')
+              .launch();
+        } catch (_) {}
+      });
+    }
     return null;
   }
 
@@ -45,14 +75,12 @@ class PhoneService {
       return ClockCmd('Torch band kar raha hoon.', () async {
         try {
           await TorchLight.disableTorch();
-          _torchOn = false;
         } catch (_) {}
       });
     }
     return ClockCmd('Torch on kar raha hoon.', () async {
       try {
         await TorchLight.enableTorch();
-        _torchOn = true;
       } catch (_) {}
     });
   }
@@ -60,14 +88,14 @@ class PhoneService {
   static ClockCmd? _volume(String t) {
     final vc = VolumeController.instance;
 
-    if (_has(t, ['mute', 'silent', 'म्यूट', 'chup', 'चुप'])) {
-      return ClockCmd('Volume mute kar raha hoon.', () async {
-        await vc.setMute(true);
-      });
-    }
     if (_has(t, ['unmute', 'अनम्यूट'])) {
       return ClockCmd('Volume wapas chalu kar raha hoon.', () async {
         await vc.setMute(false);
+      });
+    }
+    if (_has(t, ['mute', 'silent', 'म्यूट', 'chup', 'चुप'])) {
+      return ClockCmd('Volume mute kar raha hoon.', () async {
+        await vc.setMute(true);
       });
     }
     if (_has(t, ['full', 'max', 'poora', 'pura', 'पूरा', 'फुल'])) {
