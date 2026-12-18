@@ -34,8 +34,10 @@ jobs:
           s = open(p).read()
           extra = '''<uses-permission android:name="android.permission.INTERNET"/>
               <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-permission android:name="android.permission.CAMERA"/>
               <uses-permission android:name="android.permission.BLUETOOTH"/>
               <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
+              <uses-feature android:name="android.hardware.camera" android:required="false"/>
               <queries>
                 <intent><action android:name="android.speech.RecognitionService"/></intent>
                 <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
@@ -48,6 +50,7 @@ jobs:
               </queries>
               <application'''
           s = s.replace('<application', extra, 1)
+          s = s.replace('android:label="jarvis_app"', 'android:label="VEDANT AI"')
           open(p, 'w').write(s)
           EOF
 
@@ -74,10 +77,13 @@ jobs:
                   print('patched', p)
           EOF
 
+      - name: Manifest dikhao (check)
+        run: cat android/app/src/main/AndroidManifest.xml
+
       - run: flutter pub get
 
       - name: APK build
-        run: flutter build apk --release --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+        run: flutter build apk --release --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY }}"
 
       - uses: actions/upload-artifact@v4
         with:
