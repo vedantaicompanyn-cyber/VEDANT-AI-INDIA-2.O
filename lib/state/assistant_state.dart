@@ -11,6 +11,8 @@ enum OrbState { idle, listening, thinking, speaking }
 class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
   AssistantState(this.chat) {
     WidgetsBinding.instance.addObserver(this);
+    chat.addListener(_syncVoice);
+    _syncVoice();
     _load();
   }
 
@@ -18,6 +20,14 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     'jarvis', 'jarvas', 'friday', 'vedant', 'vedanta',
     'जार्विस', 'जारविस', 'फ्राइडे', 'फ्रायडे', 'वेदांत',
   ];
+
+  static const Map<String, String> _agentVoices = {
+    'vedant': 'Orus',
+    'jarvis': 'Charon',
+    'friday': 'Zephyr',
+    'vision': 'Sadaltager',
+    'ultron': 'Algenib',
+  };
 
   final ChatState chat;
   final VoiceService voice = VoiceService();
@@ -34,6 +44,25 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
 
   double get _rate => VoiceProfile.of(chat.agent).applyRate(chat.rate);
   double get _pitch => VoiceProfile.of(chat.agent).applyPitch(chat.pitch);
+
+  void _syncVoice() {
+    final n = chat.agent.name.toLowerCase();
+    String v = 'Kore';
+    for (final e in _agentVoices.entries) {
+      if (n.contains(e.key)) {
+        v = e.value;
+        break;
+      }
+    }
+    voice.geminiVoice = v;
+  }
+
+  @override
+  void dispose() {
+    chat.removeListener(_syncVoice);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   Future<void> _load() async {
     try {
