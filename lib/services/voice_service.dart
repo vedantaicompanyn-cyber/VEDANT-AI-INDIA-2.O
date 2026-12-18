@@ -1,16 +1,33 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
 
 class VoiceService {
+  static const String _key = String.fromEnvironment('GEMINI_API_KEY');
+
   final SpeechToText _stt = SpeechToText();
   final FlutterTts _tts = FlutterTts();
+  final AudioPlayer _player = AudioPlayer();
+
   bool _ready = false;
   bool _fired = false;
   String _last = '';
   List<String> _localeIds = [];
   void Function(String)? _onFinal;
 
+  int _speakId = 0;
+  Completer<void>? _playDone;
+  DateTime _gemOffUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
   String locale = 'hi_IN';
+  bool useGemini = true;
+  String geminiVoice = 'Kore';
+  String lastTtsError = '';
   void Function(String)? onStatus;
   void Function(String)? onError;
   List<Map<String, String>> voices = [];
@@ -96,7 +113,7 @@ class VoiceService {
     _last = '';
     _onFinal = onFinal;
     try {
-      await _tts.stop();
+      await _stopSpeaking();
       if (_stt.isListening) await _stt.cancel();
       await _stt.listen(
         localeId: _pick(locale),
@@ -124,14 +141,171 @@ class VoiceService {
     }
   }
 
+  String _prep(String t) {
+    var s = t
+        .replaceAll(RegExp(r'[*#`~>]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (s.length > 700) {
+      final cut = s.substring(0, 700);
+      final i = [
+        cut.lastIndexOf('.'),
+        cut.lastIndexOf('?'),
+        cut.lastIndexOf('!'),
+        cut.lastIndexOf('।'),
+      ].reduce(math.max);
+      s = i > 200 ? cut.substring(0, i + 1) : cut;
+    }
+    return s;
+  }
+
+  Uint8List _wav(Uint8List pcm, {int rate = 24000}) {
+    final h = ByteData(44);
+    void s(int o, String t) {
+      for (var i = 0; i < 4; i++) {
+        h.setUint8(o + i, t.codeUnitAt(i));
+      }
+    }
+
+    s(0, 'RIFF');
+    h.setUint32(4, 36 + pcm.length, Endian.little);
+    s(8, 'WAVE');
+    s(12, 'fmt ');
+    h.setUint32(16, 16, Endian.little);
+    h.setUint16(20, 1, Endian.little);
+    h.setUint16(22, 1, Endian.little);
+    h.setUint32(24, rate, Endian.little);
+    h.setUint32(28, rate * 2, Endian.little);
+    h.setUint16(32, 2, Endian.little);
+    h.setUint16(34, 16, Endian.little);
+    s(36, 'data');
+    h.setUint32(40, pcm.length, Endian.little);
+    return Uint8List.fromList([...h.buffer.asUint8List(), ...pcm]);
+  }
+
+  Future<Uint8List?> _geminiBytes(String text) async {
+    final tries = <Map<String, dynamic>>[
+      {
+        'model': 'gemini-3.8-flash-tts',
+        'speech': {
+          'voiceConfig': {'voice': geminiVoice}
+        },
+      },
+      {
+        'model': 'gemini-2.5-flash-preview-tts',
+        'speech': {
+          'voiceConfig': {
+            'prebuiltVoiceConfig': {'voiceName': geminiVoice}
+          }
+        },
+      },
+    ];
+    for (final t in tries) {
+      try {
+        final uri = Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/${t['model']}:generateContent');
+        final res = await http
+            .post(
+              uri,
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': _key,
+              },
+              body: jsonEncode({
+                'contents': [
+                  {
+                    'role': 'user',
+                    'parts': [
+                      {'text': text}
+                    ]
+                  }
+                ],
+                'generationConfig': {
+                  'responseModalities': ['AUDIO'],
+                  'speechConfig': t['speech'],
+                },
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
+        if (res.statusCode != 200) {
+          lastTtsError = '${t['model']}: ${res.statusCode}';
+          continue;
+        }
+        final j = jsonDecode(res.body);
+        final part = j['candidates']?[0]?['content']?['parts']?[0];
+        final data = (part?['inlineData'] ?? part?['inline_data'])?['data'];
+        if (data == null) {
+          lastTtsError = '${t['model']}: no audio';
+          continue;
+        }
+        final raw = base64Decode(data as String);
+        final isWav = raw.length > 4 &&
+            raw[0] == 0x52 &&
+            raw[1] == 0x49 &&
+            raw[2] == 0x46 &&
+            raw[3] == 0x46;
+        return isWav ? raw : _wav(raw);
+      } catch (e) {
+        lastTtsError = '${t['model']}: $e';
+      }
+    }
+    return null;
+  }
+
+  Future<bool> _geminiSpeak(String text, int id) async {
+    final bytes = await _geminiBytes(text);
+    if (bytes == null) return false;
+    if (id != _speakId) return true;
+    final done = Completer<void>();
+    _playDone = done;
+    final sub = _player.onPlayerComplete.listen((_) {
+      if (!done.isCompleted) done.complete();
+    });
+    try {
+      await _player.play(BytesSource(bytes, mimeType: 'audio/wav'));
+      await done.future.timeout(const Duration(seconds: 180), onTimeout: () {});
+    } catch (_) {
+      await sub.cancel();
+      return false;
+    }
+    await sub.cancel();
+    return true;
+  }
+
   Future<void> speak(
     String text, {
     double rate = 0.5,
     double pitch = 1.0,
     String? voiceName,
   }) async {
+    final id = ++_speakId;
     try {
       await _stt.stop();
+    } catch (_) {}
+    try {
+      await _player.stop();
+    } catch (_) {}
+
+    final clean = _prep(text);
+    if (clean.isEmpty) return;
+
+    final deviceOnly = (voiceName != null && voiceName.isNotEmpty) ||
+        !useGemini ||
+        _key.isEmpty ||
+        DateTime.now().isBefore(_gemOffUntil);
+
+    if (!deviceOnly) {
+      final ok = await _geminiSpeak(clean, id);
+      if (ok) return;
+      _gemOffUntil = DateTime.now().add(const Duration(seconds: 45));
+    }
+    if (id != _speakId) return;
+    await _deviceSpeak(text, rate, pitch, voiceName);
+  }
+
+  Future<void> _deviceSpeak(
+      String text, double rate, double pitch, String? voiceName) async {
+    try {
       String lang;
       if (voiceName != null && voiceName.isNotEmpty) {
         if (voices.isEmpty) await loadVoices();
@@ -148,13 +322,25 @@ class VoiceService {
     } catch (_) {}
   }
 
+  Future<void> _stopSpeaking() async {
+    _speakId++;
+    try {
+      await _player.stop();
+    } catch (_) {}
+    final d = _playDone;
+    if (d != null && !d.isCompleted) d.complete();
+    try {
+      await _tts.stop();
+    } catch (_) {}
+  }
+
   Future<void> stopAll() async {
     _fired = true;
     _onFinal = null;
     _last = '';
+    await _stopSpeaking();
     try {
       await _stt.cancel();
-      await _tts.stop();
     } catch (_) {}
   }
 }
