@@ -18,8 +18,9 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   static const _wakeWords = [
-    'jarvis', 'jarvas', 'friday', 'vedant', 'vedanta',
-    'जार्विस', 'जारविस', 'फ्राइडे', 'फ्रायडे', 'वेदांत',
+    'jarvis', 'jarvas', 'jarvish', 'friday', 'vedant', 'vedanta', 'vedaant',
+    'जार्विस', 'जारविस', 'जर्विस', 'फ्राइडे', 'फ्राईडे', 'फ्रायडे',
+    'वेदांत', 'वेदान्त',
   ];
 
   static const Map<String, String> _agentVoices = {
@@ -163,7 +164,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       if (orb == OrbState.idle && _wakeActive) {
         _wakeActive = false;
         notifyListeners();
-        Future.delayed(const Duration(milliseconds: 600), _startWake);
+        Future.delayed(const Duration(milliseconds: 250), _startWake);
       } else if (orb == OrbState.listening) {
         Future.delayed(const Duration(milliseconds: 900), () {
           if (orb == OrbState.listening && !_cancelled) stop();
@@ -174,13 +175,17 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       if (orb == OrbState.idle && _wakeActive) {
         _wakeActive = false;
         notifyListeners();
-        Future.delayed(const Duration(milliseconds: 1500), _startWake);
+        Future.delayed(const Duration(milliseconds: 400), _startWake);
       } else if (orb == OrbState.listening) {
         stop();
       }
     };
 
-    await voice.listen(onPartial: _wakePartial, onFinal: _wakeFinal);
+    await voice.listen(
+      onPartial: _wakePartial,
+      onFinal: _wakeFinal,
+      continuous: true,
+    );
   }
 
   void _wakePartial(String t) {
@@ -336,7 +341,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     transcript = '';
     notifyListeners();
     if (wakeMode && !_bgPaused) {
-      Future.delayed(const Duration(milliseconds: 700), _startWake);
+      Future.delayed(const Duration(milliseconds: 500), _startWake);
     }
   }
 }
