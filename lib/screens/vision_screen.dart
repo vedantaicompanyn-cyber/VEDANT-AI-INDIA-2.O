@@ -17,8 +17,18 @@ class VisionScreen extends StatefulWidget {
 
 class _VisionScreenState extends State<VisionScreen> {
   static const String _key = String.fromEnvironment('GEMINI_API_KEY');
+  static const List<String> _models = [
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-flash-latest',
+  ];
+  static String? _goodModel;
+
   final _picker = ImagePicker();
-  final _q = TextEditingController(text: 'Is image me kya hai? Hinglish me batao.');
+  final _q =
+      TextEditingController(text: 'Is image me kya hai? Hinglish me batao.');
   File? _img;
   bool _busy = false;
   String _answer = '';
@@ -43,6 +53,42 @@ class _VisionScreenState extends State<VisionScreen> {
     }
   }
 
+  Future<String> _callModel(String model, String b64) async {
+    final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent');
+    final res = await http
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': _key,
+          },
+          body: jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {'text': _q.text.trim()},
+                  {
+                    'inline_data': {
+                      'mime_type': 'image/jpeg',
+                      'data': b64,
+                    }
+                  },
+                ]
+              }
+            ]
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (res.statusCode != 200) {
+      throw _ModelError(res.statusCode, res.body);
+    }
+    final j = jsonDecode(res.body);
+    final t = j['candidates']?[0]?['content']?['parts']?[0]?['text'];
+    if (t == null) throw _ModelError(204, 'Jawab nahi mila');
+    return t.toString().trim();
+  }
+
   Future<void> _ask() async {
     if (_img == null || _busy) return;
     if (_key.isEmpty) {
@@ -54,39 +100,28 @@ class _VisionScreenState extends State<VisionScreen> {
       _answer = '';
     });
     try {
-      final bytes = await _img!.readAsBytes();
-      final uri = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$_key');
-      final res = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': _q.text.trim()},
-                    {
-                      'inline_data': {
-                        'mime_type': 'image/jpeg',
-                        'data': base64Encode(bytes),
-                      }
-                    },
-                  ]
-                }
-              ]
-            }),
-          )
-          .timeout(const Duration(seconds: 60));
-      if (res.statusCode != 200) {
-        setState(() => _answer = 'Error ${res.statusCode}: ${res.body}');
-      } else {
-        final j = jsonDecode(res.body);
-        final t = j['candidates']?[0]?['content']?['parts']?[0]?['text'];
-        setState(() => _answer = (t ?? 'Jawab nahi mila').toString().trim());
+      final b64 = base64Encode(await _img!.readAsBytes());
+      final order = <String>[
+        if (_goodModel != null) _goodModel!,
+        ..._models.where((m) => m != _goodModel),
+      ];
+      String? lastErr;
+      String? result;
+      for (final m in order) {
+        try {
+          result = await _callModel(m, b64);
+          _goodModel = m;
+          break;
+        } on _ModelError catch (e) {
+          lastErr = 'Error ${e.code}: ${e.body}';
+          if (e.code == 400 || e.code == 401 || e.code == 403) break;
+        } catch (e) {
+          lastErr = 'Network error: $e';
+        }
       }
+      setState(() => _answer = result ?? (lastErr ?? 'Jawab nahi mila'));
     } catch (e) {
-      setState(() => _answer = 'Network error: $e');
+      setState(() => _answer = 'Error: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -277,4 +312,10 @@ class _VisionScreenState extends State<VisionScreen> {
       ),
     );
   }
+}
+
+class _ModelError implements Exception {
+  final int code;
+  final String body;
+  _ModelError(this.code, this.body);
 }
