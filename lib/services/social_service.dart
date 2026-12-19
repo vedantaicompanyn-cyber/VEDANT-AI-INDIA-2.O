@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:android_intent_plus/flag.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'clock_service.dart';
@@ -56,6 +57,12 @@ class SocialService {
     'call karo', 'call kar', 'call lagao', 'call laga', 'कॉल करो', 'कॉल कर',
     'कॉल लगाओ', 'phone lagao', 'phone karo', 'फोन लगाओ', 'फोन करो',
   ];
+  static const _callFiller = [
+    'call', 'कॉल', 'phone', 'फोन', 'karo', 'kar', 'lagao', 'laga', 'करो',
+    'कर', 'लगाओ', 'लगा', 'ko', 'को', 'ek', 'please', 'jarvis', 'friday',
+    'vedant', 'par', 'पर', 'mujhe', 'मुझे', 'milao', 'मिलाओ', 'dial', 'se',
+    'से', 'baat', 'बात',
+  ];
 
   static bool _has(String t, List<String> w) => w.any(t.contains);
 
@@ -82,17 +89,22 @@ class SocialService {
       return _call(num);
     }
     if (num == null && _has(t, _callPhrases)) {
-      return ClockCmd('Dialer khol raha hoon, number daal lijiye.', () async {
-        try {
-          await AndroidIntent(action: 'android.intent.action.DIAL', data: 'tel:')
-              .launch();
-        } catch (_) {}
-      });
+      final name = _stripWords(t, _callFiller);
+      if (name.isEmpty) {
+        return ClockCmd('Dialer khol raha hoon, number daal lijiye.', () async {
+          try {
+            await AndroidIntent(
+                    action: 'android.intent.action.DIAL', data: 'tel:')
+                .launch();
+          } catch (_) {}
+        });
+      }
+      return _callByName(name);
     }
 
     if ((app?.name == 'YouTube' || _has(t, _songWords)) &&
         _has(t, _playWords)) {
-      final q = _songQuery(t);
+      final q = _stripWords(t, _filler);
       if (q.isNotEmpty) return _youtubeSearch(q);
     }
 
@@ -117,9 +129,9 @@ class SocialService {
     return n.length >= 7 ? n : null;
   }
 
-  static String _songQuery(String t) {
+  static String _stripWords(String t, List<String> words) {
     var q = t;
-    for (final w in _filler) {
+    for (final w in words) {
       q = q.replaceAll(RegExp('(^|\\s)${RegExp.escape(w)}(?=\\s|\$)'), ' ');
     }
     return q.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -154,20 +166,53 @@ class SocialService {
     });
   }
 
-  static ClockCmd _call(String num) {
-    return ClockCmd('Call laga raha hoon.', () async {
-      var ok = false;
+  static Future<void> _callNow(String num) async {
+    var ok = false;
+    try {
+      final r = await FlutterPhoneDirectCaller.callNumber(num);
+      ok = r == true;
+    } catch (_) {}
+    if (!ok) {
       try {
-        final r = await FlutterPhoneDirectCaller.callNumber(num);
-        ok = r == true;
+        await AndroidIntent(
+                action: 'android.intent.action.DIAL', data: 'tel:$num')
+            .launch();
       } catch (_) {}
-      if (!ok) {
+    }
+  }
+
+  static ClockCmd _call(String num) {
+    return ClockCmd('Call laga raha hoon.', () => _callNow(num));
+  }
+
+  static ClockCmd _callByName(String name) {
+    return ClockCmd('$name ko call laga raha hoon.', () async {
+      String? number;
+      try {
+        final st =
+            await FlutterContacts.permissions.request(PermissionType.read);
+        if (st == PermissionStatus.granted) {
+          final list = await FlutterContacts.getAll(
+            properties: {ContactProperty.name, ContactProperty.phone},
+            filter: ContactFilter.name(name),
+            limit: 5,
+          );
+          for (final c in list) {
+            if (c.phones.isNotEmpty) {
+              number = c.phones.first.number;
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+      if (number == null) {
         try {
-          await AndroidIntent(
-                  action: 'android.intent.action.DIAL', data: 'tel:$num')
+          await AndroidIntent(action: 'android.intent.action.DIAL', data: 'tel:')
               .launch();
         } catch (_) {}
+        return;
       }
+      await _callNow(number.replaceAll(RegExp(r'[\s\-]'), ''));
     });
   }
 
