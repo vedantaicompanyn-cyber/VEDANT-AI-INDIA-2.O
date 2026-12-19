@@ -170,6 +170,12 @@ class SocialService {
 
   static Future<void> _open(_App a) async {
     try {
+      if (await launchUrl(Uri.parse(a.scheme),
+          mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+    try {
       await AndroidIntent(
         action: 'android.intent.action.MAIN',
         category: 'android.intent.category.LAUNCHER',
@@ -179,17 +185,17 @@ class SocialService {
       return;
     } catch (_) {}
     try {
-      if (await launchUrl(Uri.parse(a.scheme),
-          mode: LaunchMode.externalApplication)) {
-        return;
-      }
-    } catch (_) {}
-    try {
       await launchUrl(Uri.parse(a.web), mode: LaunchMode.externalApplication);
     } catch (_) {}
   }
 
   static Future<void> _view(String url, String package) async {
+    try {
+      if (await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
     try {
       await AndroidIntent(
         action: 'action_view',
@@ -197,10 +203,6 @@ class SocialService {
         package: package,
         flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
       ).launch();
-      return;
-    } catch (_) {}
-    try {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (_) {}
   }
 }
