@@ -25,8 +25,10 @@ class SocialService {
     _App(
         'WhatsApp',
         [
-          'whatsapp', 'whatsap', 'watsapp', 'व्हाट्सएप', 'व्हाट्सऐप', 'वॉट्सऐप',
-          'वाट्सएप', 'वाट्सऐप', 'व्हॉट्सएप', 'व्हाट्सअप', 'वॉट्सएप',
+          'whatsapp', 'whatsap', 'watsapp', 'whatsup', 'whats app', 'whats up',
+          'व्हाट्सएप', 'व्हाट्सऐप', 'वॉट्सऐप', 'वाट्सएप', 'वाट्सऐप',
+          'व्हॉट्सएप', 'व्हाट्सअप', 'वॉट्सएप', 'वॉट्सअप', 'वाट्सअप',
+          'व्हाट्स अप', 'व्हाट्स ऐप', 'वाट्स अप', 'वाट्स ऐप',
         ],
         'com.whatsapp',
         'whatsapp://send',
@@ -34,7 +36,8 @@ class SocialService {
   ];
 
   static const _openWords = [
-    'kholo', 'khol', 'open', 'chalu', 'start', 'खोल', 'खोलो', 'चालू', 'ओपन'
+    'kholo', 'khol', 'open', 'chalu', 'start', 'खोल', 'खोलो', 'चालू', 'ओपन',
+    'chalao', 'चलाओ', 'lagao', 'लगाओ', 'dikhao', 'दिखाओ', 'launch',
   ];
   static const _playWords = [
     'chalao', 'play', 'bajao', 'baja', 'sunao', 'lagao', 'चलाओ', 'बजाओ',
@@ -100,7 +103,9 @@ class SocialService {
             () => _open(app));
       }
       final words = t.split(RegExp(r'\s+'));
-      if (_has(t, _openWords) || words.length <= 3) {
+      // WhatsApp ke liye: ya to khulne wala shabd ho, ya chhota vakya,
+      // ya vakya mein sirf app ka naam hi mukhya ho.
+      if (_has(t, _openWords) || words.length <= 4 || app.name == 'WhatsApp') {
         return ClockCmd('${app.name} khol raha hoon.', () => _open(app));
       }
     }
@@ -139,7 +144,9 @@ class SocialService {
     if (m != null) {
       msg = m.group(2)!.replaceAll(RegExp(r'\d[\d\s\-]{6,}\d'), '').trim();
     }
-    final url = msg.isEmpty
+    final text = msg.isEmpty ? '' : '&text=${Uri.encodeComponent(msg)}';
+    final direct = 'whatsapp://send?phone=$n$text';
+    final web = msg.isEmpty
         ? 'https://wa.me/$n'
         : 'https://wa.me/$n?text=${Uri.encodeComponent(msg)}';
     return ClockCmd(
@@ -147,7 +154,11 @@ class SocialService {
             ? 'WhatsApp par chat khol raha hoon.'
             : 'WhatsApp chat khol raha hoon, message likha hua hai, bhejna aapko hoga.',
         () async {
-      await _view(url, 'com.whatsapp');
+      // Pehle seedha whatsapp:// scheme, phir normal WhatsApp package, phir WhatsApp Business.
+      if (await _tryLaunch(direct)) return;
+      if (await _viewIntent(web, 'com.whatsapp')) return;
+      if (await _viewIntent(web, 'com.whatsapp.w4b')) return;
+      await _tryLaunch(web);
     });
   }
 
@@ -168,51 +179,33 @@ class SocialService {
     });
   }
 
+  // canResolveActivity() hata diya gaya hai: Android 11+ par manifest mein
+  // <queries> na ho to wo galat taur par false deta hai. Seedha launch karte
+  // hain; app install na ho to exception aata hai aur false return hota hai.
   static Future<bool> _launcher(String pkg) async {
     try {
-      final i = AndroidIntent(
+      await AndroidIntent(
         action: 'android.intent.action.MAIN',
         category: 'android.intent.category.LAUNCHER',
         package: pkg,
         flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
-      );
-      if (await i.canResolveActivity() == true) {
-        await i.launch();
-        return true;
-      }
-    } catch (_) {}
-    return false;
+      ).launch();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  static Future<void> _open(_App a) async {
-    if (a.name == 'WhatsApp') {
-      if (await _launcher('com.whatsapp')) return;
-      if (await _launcher('com.whatsapp.w4b')) return;
-    }
-    final schemes = <String>{
-      a.scheme,
-      '${a.name.toLowerCase()}://',
-    };
-    for (final s in schemes) {
-      try {
-        if (await launchUrl(Uri.parse(s),
-            mode: LaunchMode.externalApplication)) {
-          return;
-        }
-      } catch (_) {}
-    }
+  static Future<bool> _tryLaunch(String url) async {
     try {
-      await launchUrl(Uri.parse(a.web), mode: LaunchMode.externalApplication);
-    } catch (_) {}
+      return await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
   }
 
-  static Future<void> _view(String url, String package) async {
-    try {
-      if (await launchUrl(Uri.parse(url),
-          mode: LaunchMode.externalApplication)) {
-        return;
-      }
-    } catch (_) {}
+  static Future<bool> _viewIntent(String url, String package) async {
     try {
       await AndroidIntent(
         action: 'action_view',
@@ -220,6 +213,29 @@ class SocialService {
         package: package,
         flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
       ).launch();
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _open(_App a) async {
+    // Pehle seedha package se launcher intent.
+    if (await _launcher(a.package)) return;
+    if (a.name == 'WhatsApp' && await _launcher('com.whatsapp.w4b')) return;
+
+    final schemes = <String>{
+      a.scheme,
+      '${a.name.toLowerCase()}://',
+    };
+    for (final s in schemes) {
+      if (await _tryLaunch(s)) return;
+    }
+    await _tryLaunch(a.web);
+  }
+
+  static Future<void> _view(String url, String package) async {
+    if (await _tryLaunch(url)) return;
+    await _viewIntent(url, package);
   }
 }
