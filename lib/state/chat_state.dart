@@ -42,6 +42,12 @@ class ChatState extends ChangeNotifier {
             .map((e) => ChatSession.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
+      final cur = p.getString('current');
+      if (cur != null) {
+        messages = ChatSession.fromJson(
+                Map<String, dynamic>.from(jsonDecode(cur)))
+            .messages;
+      }
       final v = p.getString('voice');
       if (v != null) {
         final m = Map<String, dynamic>.from(jsonDecode(v));
@@ -64,6 +70,13 @@ class ChatState extends ChangeNotifier {
       await p.setString('agent', agent.id);
       await p.setString(
           'sessions', jsonEncode(sessions.map((s) => s.toJson()).toList()));
+      await p.setString(
+          'current',
+          jsonEncode(ChatSession(
+            title: 'current',
+            agentId: agent.id,
+            messages: List.of(messages),
+          ).toJson()));
       final v = <String, List<double>>{};
       for (final k in _vr.keys) {
         v[k] = [_vr[k]!, _vp[k] ?? 1.0];
@@ -132,12 +145,21 @@ class ChatState extends ChangeNotifier {
     final v = t.trim();
     if (v.isEmpty || memories.contains(v)) return;
     memories.insert(0, v);
+    if (memories.length > 60) memories.removeLast();
     _save();
     notifyListeners();
   }
 
   void removeMemory(String t) {
     memories.remove(t);
+    _save();
+    notifyListeners();
+  }
+
+  void forgetMemory(String q) {
+    final key = q.trim().toLowerCase();
+    if (key.isEmpty) return;
+    memories.removeWhere((m) => m.toLowerCase().contains(key));
     _save();
     notifyListeners();
   }
@@ -161,19 +183,29 @@ class ChatState extends ChangeNotifier {
         'Reply in the same language the user used (Hindi, English or Hinglish).$mem';
   }
 
+  static final _rememberRe = RegExp(
+      r'^(yaad rakh(o|na)?|yaad kar ?lo|remember( that)?|याद रख(ो|ना)?|याद कर ?लो)\s+(?<m>.+)$',
+      caseSensitive: false,
+      dotAll: true);
+
+  static final _forgetRe = RegExp(
+      r'^(bhool ja(o|na)?|bhul ja(o|na)?|forget( that)?|भूल जा(ओ|ना)?)\s+(?<m>.+)$',
+      caseSensitive: false,
+      dotAll: true);
+
   Future<String> sendMessage(String text) async {
     final t = text.trim();
     if (t.isEmpty || loading) return '';
     messages.add(ChatMessage(t, isUser: true));
 
-    final mem = RegExp(
-            r'^(yaad rakh(o|na)?|yaad kar ?lo|remember( that)?)\s+(.+)$',
-            caseSensitive: false,
-            dotAll: true)
-        .firstMatch(t);
-    if (mem != null) addMemory(mem.group(4)!);
+    final mem = _rememberRe.firstMatch(t);
+    if (mem != null) addMemory(mem.namedGroup('m')!);
+
+    final fg = _forgetRe.firstMatch(t);
+    if (fg != null) forgetMemory(fg.namedGroup('m')!);
 
     loading = true;
+    _save();
     notifyListeners();
 
     final recent =
@@ -186,6 +218,7 @@ class ChatState extends ChangeNotifier {
         await _gemini.send(history: history, systemPrompt: _prompt());
     messages.add(ChatMessage(reply, isUser: false));
     loading = false;
+    _save();
     notifyListeners();
     return reply;
   }
