@@ -1,64 +1,94 @@
 import 'dart:io';
 import 'package:android_intent_plus/android_intent.dart';
+import 'package:android_intent_plus/flag.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'clock_service.dart';
 
 class _App {
   final String name;
   final List<String> keys;
   final String package;
-  final String url;
-  const _App(this.name, this.keys, this.package, this.url);
+  final String scheme;
+  final String web;
+  const _App(this.name, this.keys, this.package, this.scheme, this.web);
 }
 
 class SocialService {
   static const _apps = [
-    _App('YouTube', ['youtube', 'यूट्यूब', 'यूट्यूब'], 'com.google.android.youtube',
-        'https://www.youtube.com'),
+    _App('YouTube', ['youtube', 'यूट्यूब', 'यूटयूब'], 'com.google.android.youtube',
+        'vnd.youtube://', 'https://www.youtube.com'),
     _App('Facebook', ['facebook', 'फेसबुक'], 'com.facebook.katana',
-        'https://www.facebook.com'),
+        'fb://feed', 'https://www.facebook.com'),
     _App('Instagram', ['instagram', 'इंस्टाग्राम', 'insta'],
-        'com.instagram.android', 'https://www.instagram.com'),
-    _App('WhatsApp', ['whatsapp', 'व्हाट्सएप', 'व्हाट्सऐप', 'whats app'],
-        'com.whatsapp', 'https://wa.me/'),
+        'com.instagram.android', 'instagram://app', 'https://www.instagram.com'),
+    _App(
+        'WhatsApp',
+        [
+          'whatsapp', 'whatsap', 'watsapp', 'व्हाट्सएप', 'व्हाट्सऐप', 'वॉट्सऐप',
+          'वाट्सएप', 'वाट्सऐप', 'व्हॉट्सएप', 'व्हाट्सअप', 'वॉट्सएप',
+        ],
+        'com.whatsapp',
+        'whatsapp://send',
+        'https://wa.me/'),
   ];
 
   static const _openWords = [
-    'kholo', 'khol', 'open', 'chalu', 'start', 'खोल', 'खोलो', 'चालू'
+    'kholo', 'khol', 'open', 'chalu', 'start', 'खोल', 'खोलो', 'चालू', 'ओपन'
   ];
   static const _playWords = [
-    'chalao', 'play', 'bajao', 'baja', 'sunao', 'चलाओ', 'बजाओ', 'सुनाओ', 'लगाओ', 'lagao'
+    'chalao', 'play', 'bajao', 'baja', 'sunao', 'lagao', 'चलाओ', 'बजाओ',
+    'सुनाओ', 'लगाओ', 'प्ले'
   ];
-  static const _songWords = ['gaana', 'gana', 'song', 'गाना', 'गाने', 'music', 'video'];
+  static const _songWords = [
+    'gaana', 'gana', 'song', 'गाना', 'गाने', 'music', 'video'
+  ];
   static const _filler = [
     'youtube', 'यूट्यूब', 'par', 'पर', 'mein', 'me', 'में', 'ka', 'ki', 'ke',
     'ko', 'ek', 'gaana', 'gana', 'song', 'गाना', 'गाने', 'music', 'video',
     'chalao', 'play', 'bajao', 'baja', 'sunao', 'चलाओ', 'बजाओ', 'सुनाओ',
-    'lagao', 'लगाओ', 'please', 'jarvis', 'friday', 'vedant',
+    'lagao', 'लगाओ', 'प्ले', 'please', 'jarvis', 'friday', 'vedant',
+  ];
+  static const _callPhrases = [
+    'call karo', 'call kar', 'call lagao', 'call laga', 'कॉल करो', 'कॉल कर',
+    'कॉल लगाओ', 'phone lagao', 'phone karo', 'फोन लगाओ', 'फोन करो',
   ];
 
   static bool _has(String t, List<String> w) => w.any(t.contains);
 
   static _App? _appIn(String t) {
+    final flat = t.replaceAll(' ', '');
     for (final a in _apps) {
-      if (_has(t, a.keys)) return a;
+      for (final k in a.keys) {
+        if (t.contains(k) || flat.contains(k.replaceAll(' ', ''))) return a;
+      }
     }
     return null;
   }
 
   static ClockCmd? parse(String text) {
     if (!Platform.isAndroid) return null;
-    final t = text.toLowerCase();
+    final t = text.toLowerCase().trim();
     final app = _appIn(t);
-
     final num = _number(t);
 
     if (app?.name == 'WhatsApp' && num != null) return _whatsappChat(t, num);
-    if (num != null && _has(t, ['call', 'कॉल', 'फोन', 'phone', 'dial', 'milao'])) {
+
+    if (num != null &&
+        _has(t, ['call', 'कॉल', 'फोन', 'phone', 'dial', 'milao', 'मिलाओ'])) {
       return _call(num);
     }
+    if (num == null && _has(t, _callPhrases)) {
+      return ClockCmd('Dialer khol raha hoon, number daal lijiye.', () async {
+        try {
+          await AndroidIntent(action: 'android.intent.action.DIAL', data: 'tel:')
+              .launch();
+        } catch (_) {}
+      });
+    }
 
-    if ((app?.name == 'YouTube' || _has(t, _songWords)) && _has(t, _playWords)) {
+    if ((app?.name == 'YouTube' || _has(t, _songWords)) &&
+        _has(t, _playWords)) {
       final q = _songQuery(t);
       if (q.isNotEmpty) return _youtubeSearch(q);
     }
@@ -69,7 +99,8 @@ class SocialService {
             'Comment aur reply ka feature abhi nahi bana hai, ${app.name} khol deta hoon.',
             () => _open(app));
       }
-      if (_has(t, _openWords)) {
+      final words = t.split(RegExp(r'\s+'));
+      if (_has(t, _openWords) || words.length <= 3) {
         return ClockCmd('${app.name} khol raha hoon.', () => _open(app));
       }
     }
@@ -122,13 +153,41 @@ class SocialService {
 
   static ClockCmd _call(String num) {
     return ClockCmd('Call laga raha hoon.', () async {
+      var ok = false;
       try {
-        await FlutterPhoneDirectCaller.callNumber(num);
+        final r = await FlutterPhoneDirectCaller.callNumber(num);
+        ok = r == true;
       } catch (_) {}
+      if (!ok) {
+        try {
+          await AndroidIntent(
+                  action: 'android.intent.action.DIAL', data: 'tel:$num')
+              .launch();
+        } catch (_) {}
+      }
     });
   }
 
-  static Future<void> _open(_App a) => _view(a.url, a.package);
+  static Future<void> _open(_App a) async {
+    try {
+      await AndroidIntent(
+        action: 'android.intent.action.MAIN',
+        category: 'android.intent.category.LAUNCHER',
+        package: a.package,
+        flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
+      ).launch();
+      return;
+    } catch (_) {}
+    try {
+      if (await launchUrl(Uri.parse(a.scheme),
+          mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+    try {
+      await launchUrl(Uri.parse(a.web), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
 
   static Future<void> _view(String url, String package) async {
     try {
@@ -136,11 +195,12 @@ class SocialService {
         action: 'action_view',
         data: url,
         package: package,
+        flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
       ).launch();
-    } catch (_) {
-      try {
-        await AndroidIntent(action: 'action_view', data: url).launch();
-      } catch (_) {}
-    }
+      return;
+    } catch (_) {}
+    try {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {}
   }
 }
