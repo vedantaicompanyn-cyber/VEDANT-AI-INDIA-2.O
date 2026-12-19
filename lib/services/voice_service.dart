@@ -184,73 +184,119 @@ class VoiceService {
     return Uint8List.fromList([...h.buffer.asUint8List(), ...pcm]);
   }
 
+  Uint8List _asWav(Uint8List raw) {
+    final isWav = raw.length > 4 &&
+        raw[0] == 0x52 &&
+        raw[1] == 0x49 &&
+        raw[2] == 0x46 &&
+        raw[3] == 0x46;
+    return isWav ? raw : _wav(raw);
+  }
+
+  String _short(String s) => s.length > 120 ? s.substring(0, 120) : s;
+
   Future<Uint8List?> _geminiBytes(String text) async {
-    final tries = <Map<String, dynamic>>[
-      {
-        'model': 'gemini-3.8-flash-tts',
-        'speech': {
-          'voiceConfig': {
-            'prebuiltVoiceConfig': {'voiceName': geminiVoice}
-          }
-        },
-      },
-      {
-        'model': 'gemini-2.5-flash-preview-tts',
-        'speech': {
-          'voiceConfig': {
-            'prebuiltVoiceConfig': {'voiceName': geminiVoice}
-          }
-        },
-      },
-    ];
-    for (final t in tries) {
+    final headers = {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': _key,
+    };
+
+    for (final m in ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']) {
       try {
-        final uri = Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models/${t['model']}:generateContent');
         final res = await http
             .post(
-              uri,
-              headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': _key,
-              },
+              Uri.parse(
+                  'https://generativelanguage.googleapis.com/v1beta/interactions'),
+              headers: headers,
               body: jsonEncode({
-                'contents': [
+                'model': m,
+                'input': [
                   {
-                    'role': 'user',
-                    'parts': [
-                      {'text': text}
+                    'type': 'user_input',
+                    'content': [
+                      {'type': 'text', 'text': text}
                     ]
                   }
                 ],
-                'generationConfig': {
-                  'responseModalities': ['AUDIO'],
-                  'speechConfig': t['speech'],
+                'response_format': {'type': 'audio'},
+                'generation_config': {
+                  'speech_config': [
+                    {'voice': geminiVoice}
+                  ]
                 },
               }),
             )
             .timeout(const Duration(seconds: 25));
         if (res.statusCode != 200) {
-          lastTtsError = '${t['model']}: ${res.statusCode}';
+          lastTtsError = '$m: ${res.statusCode} ${_short(res.body)}';
           continue;
         }
         final j = jsonDecode(res.body);
-        final part = j['candidates']?[0]?['content']?['parts']?[0];
-        final data = (part?['inlineData'] ?? part?['inline_data'])?['data'];
+        String? data;
+        final steps = j['steps'];
+        if (steps is List) {
+          for (final s in steps) {
+            final c = s is Map ? s['content'] : null;
+            if (c is List) {
+              for (final x in c) {
+                if (x is Map && x['type'] == 'audio' && x['data'] != null) {
+                  data = x['data'] as String;
+                }
+              }
+            }
+          }
+        }
         if (data == null) {
-          lastTtsError = '${t['model']}: no audio';
+          lastTtsError = '$m: no audio';
           continue;
         }
-        final raw = base64Decode(data as String);
-        final isWav = raw.length > 4 &&
-            raw[0] == 0x52 &&
-            raw[1] == 0x49 &&
-            raw[2] == 0x46 &&
-            raw[3] == 0x46;
-        return isWav ? raw : _wav(raw);
+        return _asWav(base64Decode(data));
       } catch (e) {
-        lastTtsError = '${t['model']}: $e';
+        lastTtsError = '$m: $e';
       }
+    }
+
+    try {
+      const m = 'gemini-3.1-flash-tts-preview';
+      final res = await http
+          .post(
+            Uri.parse(
+                'https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent'),
+            headers: headers,
+            body: jsonEncode({
+              'contents': [
+                {
+                  'role': 'user',
+                  'parts': [
+                    {'text': text}
+                  ]
+                }
+              ],
+              'generationConfig': {
+                'responseModalities': ['AUDIO'],
+                'speechConfig': {
+                  'voiceConfig': {
+                    'prebuiltVoiceConfig': {'voiceName': geminiVoice}
+                  }
+                },
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode != 200) {
+        lastTtsError = '$m: ${res.statusCode} ${_short(res.body)}';
+        return null;
+      }
+      final j = jsonDecode(res.body);
+      final part = j['candidates']?[0]?['content']?['parts']?[0];
+      final data = (part?['inlineData'] ?? part?['inline_data'])?['data'];
+      if (data == null) {
+        lastTtsError = '$m: no audio';
+        return null;
+      }
+      return _asWav(base64Decode(data as String));
+    } catch (e) {
+      lastTtsError = 'gemini-3.1-flash-tts-preview: $e';
     }
     return null;
   }
