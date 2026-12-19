@@ -10,6 +10,10 @@ class ClockCmd {
 class ClockService {
   static ClockCmd? parse(String text) {
     if (!Platform.isAndroid) return null;
+
+    final reminder = _reminder(text);
+    if (reminder != null) return reminder;
+
     final t = text.toLowerCase();
 
     final isTimer = t.contains('timer') || t.contains('टाइमर');
@@ -20,6 +24,100 @@ class ClockService {
     if (isTimer) return _timer(t);
     if (isAlarm) return _alarm(t);
     return null;
+  }
+
+  static ClockCmd? _reminder(String input) {
+    const hindiDigits = '०१२३४५६७८९';
+    final text = input.trim().replaceAllMapped(
+          RegExp(r'[०-९]'),
+          (m) => hindiDigits.indexOf(m.group(0)!).toString(),
+        );
+
+    final command = RegExp(
+      r'\s+(?:yaad\s+dil(?:ana|ao|a\s*do)|याद\s+दिल(?:ाना|ा\s*दो|ाओ))[.!।]?$',
+      caseSensitive: false,
+    ).firstMatch(text);
+    if (command == null) return null;
+
+    final body = text.substring(0, command.start).trim();
+    final match = RegExp(
+      r'(aaj|आज|kal|कल|parson|parso|परसों|परसो)\s+'
+      r'(?:(subah|सुबह|dopahar|दोपहर|shaam|sham|शाम|raat|रात)\s+)?'
+      r'(\d{1,2})(?::(\d{2}))?'
+      r'(?:\s*(am|pm))?(?:\s+(?:baje|बजे))?\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(body);
+
+    ClockCmd help(String reply) => ClockCmd(reply, () async {});
+
+    if (match == null) {
+      return help('Aise bolo: Kal subah 5 baje dawai yaad dilana.');
+    }
+
+    final day = match.group(1)!.toLowerCase();
+    final part = match.group(2)?.toLowerCase();
+    var hour = int.parse(match.group(3)!);
+    final minute = int.parse(match.group(4) ?? '0');
+    final marker = match.group(5)?.toLowerCase();
+    final title = match.group(6)!.trim();
+
+    if (hour > 23 ||
+        minute > 59 ||
+        title.isEmpty ||
+        ((marker != null || part != null) && (hour < 1 || hour > 12))) {
+      return help('Time clear nahi hai. Jaise: Kal 17:00 dawai yaad dilana.');
+    }
+
+    var offset = const ['aaj', 'आज'].contains(day)
+        ? 0
+        : const ['kal', 'कल'].contains(day)
+            ? 1
+            : 2;
+
+    if (marker == 'am') {
+      hour %= 12;
+    } else if (marker == 'pm') {
+      hour = hour % 12 + 12;
+    } else if (part == 'subah' || part == 'सुबह') {
+      hour %= 12;
+    } else if (const ['dopahar', 'दोपहर', 'shaam', 'sham', 'शाम']
+        .contains(part)) {
+      hour = hour % 12 + 12;
+    } else if (part == 'raat' || part == 'रात') {
+      if (hour == 12) {
+        hour = 0;
+        offset += 1;
+      } else if (hour >= 6) {
+        hour += 12;
+      } else {
+        offset += 1;
+      }
+    } else if (hour >= 1 && hour <= 12) {
+      return help(
+          'Subah ya shaam batao. Jaise: Kal shaam 5 baje dawai yaad dilana.');
+    }
+
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day + offset, hour, minute);
+    if (!start.isAfter(now)) {
+      return help('Ye time nikal gaya hai. Aage ka time bolo.');
+    }
+
+    return ClockCmd(
+      'Calendar form khol raha hoon. Notification check karke Save dabao.',
+      () async {
+        await AndroidIntent(
+          action: 'android.intent.action.INSERT',
+          data: 'content://com.android.calendar/events',
+          arguments: <String, dynamic>{
+            'title': title,
+            'beginTime': start.millisecondsSinceEpoch,
+            'endTime':
+                start.add(const Duration(minutes: 15)).millisecondsSinceEpoch,
+          },
+        ).launch();
+      },
+    );
   }
 
   static ClockCmd? _timer(String t) {
