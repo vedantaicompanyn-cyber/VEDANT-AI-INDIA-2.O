@@ -184,12 +184,12 @@ class ChatState extends ChangeNotifier {
   }
 
   static final _rememberRe = RegExp(
-      r'^(yaad rakh(o|na)?|yaad kar ?lo|remember( that)?|याद रख(ो|ना)?|याद कर ?लो)\s+(?<m>.+)$',
+      r'(yaad rakh(?:o|na)?|yaad kar ?lo|remember(?: that)?|याद रख(?:ो|ना)?|याद कर ?लो)(?:\s+(?:that|ki|कि))?\s+(?<m>.+)$',
       caseSensitive: false,
       dotAll: true);
 
   static final _forgetRe = RegExp(
-      r'^(bhool ja(o|na)?|bhul ja(o|na)?|forget( that)?|भूल जा(ओ|ना)?)\s+(?<m>.+)$',
+      r'(bhool ja(?:o|na)?|bhul ja(?:o|na)?|forget(?: that)?|भूल जा(?:ओ|ना)?)(?:\s+(?:that|ki|कि))?\s+(?<m>.+)$',
       caseSensitive: false,
       dotAll: true);
 
