@@ -168,7 +168,27 @@ class SocialService {
     });
   }
 
+  static Future<bool> _launcher(String pkg) async {
+    try {
+      final i = AndroidIntent(
+        action: 'android.intent.action.MAIN',
+        category: 'android.intent.category.LAUNCHER',
+        package: pkg,
+        flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
+      );
+      if (await i.canResolveActivity() == true) {
+        await i.launch();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   static Future<void> _open(_App a) async {
+    if (a.name == 'WhatsApp') {
+      if (await _launcher('com.whatsapp')) return;
+      if (await _launcher('com.whatsapp.w4b')) return;
+    }
     final schemes = <String>{
       a.scheme,
       '${a.name.toLowerCase()}://',
