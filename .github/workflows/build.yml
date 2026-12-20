@@ -95,6 +95,9 @@ jobs:
 
       - run: flutter pub get
 
+      - name: App icon banao
+        run: dart run flutter_launcher_icons
+
       - name: APK build (3 koshishein)
         run: |
           for i in 1 2 3; do
