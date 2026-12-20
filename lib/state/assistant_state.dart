@@ -307,6 +307,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
 
     if (cmd != null) {
       final String cmdReply = cmd.reply as String;
+      chat.addLocal(t, cmdReply);
       orb = OrbState.speaking;
       transcript = cmdReply;
       notifyListeners();
