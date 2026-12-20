@@ -104,18 +104,34 @@ class ClockService {
     }
 
     return ClockCmd(
-      'Calendar form khol raha hoon. Notification check karke Save dabao.',
+      'Reminder bana raha hoon. Calendar khule to Save dabao.',
       () async {
-        await AndroidIntent(
-          action: 'android.intent.action.INSERT',
-          data: 'content://com.android.calendar/events',
-          arguments: <String, dynamic>{
-            'title': title,
-            'beginTime': start.millisecondsSinceEpoch,
-            'endTime':
-                start.add(const Duration(minutes: 15)).millisecondsSinceEpoch,
-          },
-        ).launch();
+        try {
+          await AndroidIntent(
+            action: 'android.intent.action.INSERT',
+            data: 'content://com.android.calendar/events',
+            type: 'vnd.android.cursor.dir/event',
+            arguments: <String, dynamic>{
+              'title': title,
+              'beginTime': start.millisecondsSinceEpoch,
+              'endTime': start
+                  .add(const Duration(minutes: 15))
+                  .millisecondsSinceEpoch,
+            },
+          ).launch();
+        } catch (_) {
+          if (start.difference(now).inHours < 24) {
+            await AndroidIntent(
+              action: 'android.intent.action.SET_ALARM',
+              arguments: <String, dynamic>{
+                'android.intent.extra.alarm.HOUR': start.hour,
+                'android.intent.extra.alarm.MINUTES': start.minute,
+                'android.intent.extra.alarm.MESSAGE': title,
+                'android.intent.extra.alarm.SKIP_UI': true,
+              },
+            ).launch();
+          }
+        }
       },
     );
   }
@@ -155,7 +171,8 @@ class ClockService {
   }
 
   static ClockCmd? _alarm(String t) {
-    final m = RegExp(r'(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:baje|बजे|am|pm|a\.m|p\.m)?')
+    final m = RegExp(
+            r'(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:baje|बजे|am|pm|a\.m|p\.m)?')
         .firstMatch(t);
     if (m == null) return null;
 
@@ -165,9 +182,12 @@ class ClockService {
 
     final pm = RegExp(r'\bp\.?m\b').hasMatch(t);
     final am = RegExp(r'\ba\.?m\b').hasMatch(t);
-    final subah = t.contains('subah') || t.contains('सुबह') || t.contains('morning');
-    final dopahar = t.contains('dopahar') || t.contains('दोपहर') || t.contains('afternoon');
-    final shaam = t.contains('shaam') || t.contains('शाम') || t.contains('evening');
+    final subah =
+        t.contains('subah') || t.contains('सुबह') || t.contains('morning');
+    final dopahar =
+        t.contains('dopahar') || t.contains('दोपहर') || t.contains('afternoon');
+    final shaam =
+        t.contains('shaam') || t.contains('शाम') || t.contains('evening');
     final raat = t.contains('raat') || t.contains('रात') || t.contains('night');
 
     if (h <= 12) {
@@ -187,7 +207,8 @@ class ClockService {
     final hh = h.toString().padLeft(2, '0');
     final mm = min.toString().padLeft(2, '0');
 
-    return ClockCmd('Theek hai, $hh:$mm baje ka alarm laga raha hoon.', () async {
+    return ClockCmd('Theek hai, $hh:$mm baje ka alarm laga raha hoon.',
+        () async {
       await AndroidIntent(
         action: 'android.intent.action.SET_ALARM',
         arguments: <String, dynamic>{
