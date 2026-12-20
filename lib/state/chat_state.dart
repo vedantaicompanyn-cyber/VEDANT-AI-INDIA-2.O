@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/agents.dart';
 import '../models/message.dart';
+import '../services/error_text.dart';
 import '../services/gemini_service.dart';
 
 class ChatState extends ChangeNotifier {
@@ -214,8 +215,12 @@ class ChatState extends ChangeNotifier {
         .map((m) => {'role': m.isUser ? 'user' : 'model', 'text': m.text})
         .toList();
 
-    final reply =
-        await _gemini.send(history: history, systemPrompt: _prompt());
+    String reply;
+    try {
+      reply = await _gemini.send(history: history, systemPrompt: _prompt());
+    } catch (e) {
+      reply = friendlyError(e);
+    }
     messages.add(ChatMessage(reply, isUser: false));
     loading = false;
     _save();
