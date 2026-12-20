@@ -304,12 +304,13 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
         SocialService.parse(t) ??
         PhoneService.parse(t) ??
         CommandService.parse(t, hindi: chat.locale == 'hi_IN');
+
     if (cmd != null) {
-      final String reply = cmd.reply as String;
+      final String cmdReply = cmd.reply as String;
       orb = OrbState.speaking;
-      transcript = reply;
+      transcript = cmdReply;
       notifyListeners();
-      await voice.speak(reply, rate: _rate, pitch: _pitch);
+      await voice.speak(cmdReply, rate: _rate, pitch: _pitch);
       if (_cancelled) return;
       try {
         await cmd.run();
@@ -319,6 +320,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       }
       await stop();
       return;
+    }
 
     final reply = await chat.sendMessage(t);
     if (_cancelled) return;
