@@ -315,8 +315,11 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await cmd.run();
       } catch (_) {
-        transcript = 'Ye command abhi nahi chal payi.';
+        const msg = 'Ye command abhi nahi chal payi.';
+        transcript = msg;
+        orb = OrbState.speaking;
         notifyListeners();
+        await voice.speak(msg, rate: _rate, pitch: _pitch);
       }
       await stop();
       return;
