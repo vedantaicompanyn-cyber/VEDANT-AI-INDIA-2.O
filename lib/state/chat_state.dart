@@ -193,6 +193,15 @@ class ChatState extends ChangeNotifier {
       r'(bhool ja(?:o|na)?|bhul ja(?:o|na)?|forget(?: that)?|भूल जा(?:ओ|ना)?)(?:\s+(?:that|ki|कि))?\s+(?<m>.+)$',
       caseSensitive: false,
       dotAll: true);
+  
+    void addLocal(String userText, String replyText) {
+    final u = userText.trim();
+    if (u.isEmpty) return;
+    messages.add(ChatMessage(u, isUser: true));
+    messages.add(ChatMessage(replyText, isUser: false));
+    _save();
+    notifyListeners();
+  }
 
   Future<String> sendMessage(String text) async {
     final t = text.trim();
