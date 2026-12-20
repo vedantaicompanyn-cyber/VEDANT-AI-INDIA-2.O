@@ -311,10 +311,14 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       await voice.speak(reply, rate: _rate, pitch: _pitch);
       if (_cancelled) return;
-      await cmd.run();
+      try {
+        await cmd.run();
+      } catch (_) {
+        transcript = 'Ye command abhi nahi chal payi.';
+        notifyListeners();
+      }
       await stop();
       return;
-    }
 
     final reply = await chat.sendMessage(t);
     if (_cancelled) return;
