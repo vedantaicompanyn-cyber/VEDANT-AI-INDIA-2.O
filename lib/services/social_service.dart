@@ -61,8 +61,18 @@ class SocialService {
     'call', 'कॉल', 'phone', 'फोन', 'karo', 'kar', 'lagao', 'laga', 'करो',
     'कर', 'लगाओ', 'लगा', 'ko', 'को', 'ek', 'please', 'jarvis', 'friday',
     'vedant', 'par', 'पर', 'mujhe', 'मुझे', 'milao', 'मिलाओ', 'dial', 'se',
-    'से', 'baat', 'बात',
+    'से', 'baat', 'बात', 'do', 'de', 'dena', 'dijiye', 'kijiye', 'karna',
+    'kro', 'krdo', 'दो', 'दे', 'दीजिये', 'कीजिये', 'करना', 'karein', 'करें',
+    'ji', 'जी', 'the', 'to', 'तो',
   ];
+
+  static const Map<String, String> _dev = {
+    'क': 'k', 'ख': 'k', 'ग': 'g', 'घ': 'g', 'ङ': 'n', 'च': 'c', 'छ': 'c',
+    'ज': 'j', 'झ': 'j', 'ञ': 'n', 'ट': 't', 'ठ': 't', 'ड': 'd', 'ढ': 'd',
+    'ण': 'n', 'त': 't', 'थ': 't', 'द': 'd', 'ध': 'd', 'न': 'n', 'प': 'p',
+    'फ': 'p', 'ब': 'b', 'भ': 'b', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l',
+    'व': 'v', 'श': 's', 'ष': 's', 'स': 's', 'ह': 'h',
+  };
 
   static bool _has(String t, List<String> w) => w.any(t.contains);
 
@@ -88,7 +98,8 @@ class SocialService {
         _has(t, ['call', 'कॉल', 'फोन', 'phone', 'dial', 'milao', 'मिलाओ'])) {
       return _call(num);
     }
-    if (num == null && _has(t, _callPhrases)) {
+    final callWord = RegExp(r'(^|\s)(call|कॉल)(\s|$)').hasMatch(t);
+    if (num == null && (_has(t, _callPhrases) || callWord)) {
       final name = _stripWords(t, _callFiller);
       if (name.isEmpty) {
         return ClockCmd('Dialer khol raha hoon, number daal lijiye.', () async {
@@ -135,6 +146,46 @@ class SocialService {
       q = q.replaceAll(RegExp('(^|\\s)${RegExp.escape(w)}(?=\\s|\$)'), ' ');
     }
     return q.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  static String _skeleton(String s) {
+    final b = StringBuffer();
+    for (final ch in s.toLowerCase().split('')) {
+      final d = _dev[ch];
+      if (d != null) {
+        b.write(d);
+      } else if (RegExp(r'[a-z]').hasMatch(ch)) {
+        b.write(ch);
+      }
+    }
+    var x = b.toString();
+    x = x.replaceAll(RegExp(r'(.)\1+'), r'$1');
+    x = x.replaceAll(RegExp(r'[aeiouyh]'), '');
+    return x;
+  }
+
+  static String? _findNumber(List<Contact> list, String name) {
+    final q = name.toLowerCase().trim();
+    final qs = _skeleton(q);
+    String? pick(bool Function(Contact c) test) {
+      for (final c in list) {
+        if (c.phones.isEmpty) continue;
+        if (test(c)) return c.phones.first.number;
+      }
+      return null;
+    }
+
+    String dn(Contact c) => (c.displayName ?? '').toLowerCase().trim();
+
+    return pick((c) => dn(c) == q) ??
+        pick((c) => dn(c).isNotEmpty && dn(c).contains(q)) ??
+        (qs.isEmpty ? null : pick((c) => _skeleton(dn(c)) == qs)) ??
+        (qs.length < 2
+            ? null
+            : pick((c) {
+                final s = _skeleton(dn(c));
+                return s.isNotEmpty && (s.contains(qs) || qs.contains(s));
+              }));
   }
 
   static ClockCmd _youtubeSearch(String q) {
@@ -194,15 +245,8 @@ class SocialService {
         if (st == PermissionStatus.granted) {
           final list = await FlutterContacts.getAll(
             properties: {ContactProperty.name, ContactProperty.phone},
-            filter: ContactFilter.name(name),
-            limit: 5,
           );
-          for (final c in list) {
-            if (c.phones.isNotEmpty) {
-              number = c.phones.first.number;
-              break;
-            }
-          }
+          number = _findNumber(list, name);
         }
       } catch (_) {}
       if (number == null) {
