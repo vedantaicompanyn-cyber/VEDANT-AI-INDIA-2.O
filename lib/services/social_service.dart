@@ -72,6 +72,7 @@ class SocialService {
     'ण': 'n', 'त': 't', 'थ': 't', 'द': 'd', 'ध': 'd', 'न': 'n', 'प': 'p',
     'फ': 'p', 'ब': 'b', 'भ': 'b', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l',
     'व': 'v', 'श': 's', 'ष': 's', 'स': 's', 'ह': 'h',
+    'ं': 'n', 'ँ': 'n',
   };
 
   static bool _has(String t, List<String> w) => w.any(t.contains);
@@ -162,7 +163,30 @@ class SocialService {
         .toString()
         .replaceAll('w', 'v')
         .replaceAll('f', 'p')
+        .replaceAll('z', 'j')
+        .replaceAll('q', 'k')
+        .replaceAll('x', 'k')
         .replaceAll(RegExp(r'[aeiouyh]'), '');
+  }
+
+  static int _dist(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final cur = List<int>.filled(b.length + 1, 0);
+      cur[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        final x = prev[j] + 1;
+        final y = cur[j - 1] + 1;
+        final z = prev[j - 1] + cost;
+        cur[j] = x < y ? (x < z ? x : z) : (y < z ? y : z);
+      }
+      prev = cur;
+    }
+    return prev[b.length];
   }
 
   static String? _findNumber(List<Contact> list, String name) {
@@ -189,6 +213,14 @@ class SocialService {
         final full = dn(c);
         if (_skeleton(full) == qs) return true;
         return full.split(RegExp(r'\s+')).any((w) => _skeleton(w) == qs);
+      },
+      (c) {
+        if (qs.length < 3) return false;
+        final full = dn(c);
+        if (_dist(_skeleton(full), qs) <= 1) return true;
+        return full
+            .split(RegExp(r'\s+'))
+            .any((w) => _dist(_skeleton(w), qs) <= 1);
       },
     ];
 
