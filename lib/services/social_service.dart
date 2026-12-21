@@ -158,34 +158,47 @@ class SocialService {
         b.write(ch);
       }
     }
-    var x = b.toString();
-    x = x.replaceAll(RegExp(r'(.)\1+'), r'$1');
-    x = x.replaceAll(RegExp(r'[aeiouyh]'), '');
-    return x;
+    return b
+        .toString()
+        .replaceAll('w', 'v')
+        .replaceAll('f', 'p')
+        .replaceAll(RegExp(r'[aeiouyh]'), '');
   }
 
   static String? _findNumber(List<Contact> list, String name) {
     final q = name.toLowerCase().trim();
+    if (q.isEmpty) return null;
     final qs = _skeleton(q);
-    String? pick(bool Function(Contact c) test) {
-      for (final c in list) {
-        if (c.phones.isEmpty) continue;
-        if (test(c)) return c.phones.first.number;
-      }
-      return null;
-    }
+    final qWords = q.split(RegExp(r'\s+'));
+    final withPhone = list.where((c) => c.phones.isNotEmpty).toList();
 
     String dn(Contact c) => (c.displayName ?? '').toLowerCase().trim();
+    String norm(String n) {
+      final d = n.replaceAll(RegExp(r'[^\d]'), '');
+      return d.length > 10 ? d.substring(d.length - 10) : d;
+    }
 
-    return pick((c) => dn(c) == q) ??
-        pick((c) => dn(c).isNotEmpty && dn(c).contains(q)) ??
-        (qs.isEmpty ? null : pick((c) => _skeleton(dn(c)) == qs)) ??
-        (qs.length < 2
-            ? null
-            : pick((c) {
-                final s = _skeleton(dn(c));
-                return s.isNotEmpty && (s.contains(qs) || qs.contains(s));
-              }));
+    final tiers = <bool Function(Contact c)>[
+      (c) => dn(c) == q,
+      (c) {
+        final words = dn(c).split(RegExp(r'\s+'));
+        return qWords.every(words.contains);
+      },
+      (c) {
+        if (qs.isEmpty) return false;
+        final full = dn(c);
+        if (_skeleton(full) == qs) return true;
+        return full.split(RegExp(r'\s+')).any((w) => _skeleton(w) == qs);
+      },
+    ];
+
+    for (final test in tiers) {
+      final m = withPhone.where(test).toList();
+      if (m.isEmpty) continue;
+      final distinct = m.map((c) => norm(c.phones.first.number)).toSet();
+      return distinct.length == 1 ? m.first.phones.first.number : null;
+    }
+    return null;
   }
 
   static ClockCmd _youtubeSearch(String q) {
