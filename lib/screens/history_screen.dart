@@ -483,7 +483,23 @@ class MemoryView extends StatelessWidget {
                   style: const TextStyle(color: Colors.white38, fontSize: 12)),
               if (chat.memories.isNotEmpty)
                 TextButton(
-                  onPressed: chat.clearMemory,
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (d) => AlertDialog(
+                        title: const Text('Saari yaadein hatao?'),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(d, false),
+                              child: const Text('Cancel')),
+                          TextButton(
+                              onPressed: () => Navigator.pop(d, true),
+                              child: const Text('Haan, hatao')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) chat.clearMemory();
+                  },
                   child: const Text('Clear all',
                       style: TextStyle(color: Colors.redAccent)),
                 ),
