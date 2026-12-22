@@ -43,6 +43,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
   bool _wakeActive = false;
   bool _cancelled = false;
   bool _bgPaused = false;
+  dynamic _pending;
 
   bool get wakeListening => _wakeActive;
 
@@ -284,11 +285,42 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _answerPending(String t) async {
+    final cmd = _pending;
+    _pending = null;
+    final words = t.toLowerCase().split(RegExp(r'[\s,.!?]+'));
+    const yes = {
+      'haan', 'han', 'ha', 'yes', 'ok', 'okay', 'bhejo', 'kardo', 'theek',
+      'हाँ', 'हां', 'हा', 'ठीक', 'भेजो', 'करदो',
+    };
+    const no = {
+      'cancel', 'nahi', 'nahin', 'no', 'mat', 'रद्द', 'नहीं', 'कैंसल', 'मत',
+    };
+    final isNo = words.any(no.contains);
+    final isYes = !isNo && words.any(yes.contains);
+
+    final msg = isYes ? 'Theek hai.' : 'Cancel kar diya.';
+    orb = OrbState.speaking;
+    transcript = msg;
+    notifyListeners();
+    await voice.speak(msg, rate: _rate, pitch: _pitch);
+    if (isYes && !_cancelled) {
+      try {
+        await cmd.run();
+      } catch (_) {}
+    }
+    await stop();
+  }
+
   Future<void> _handleFinal(String text) async {
     if (_cancelled) return;
     final t = text.trim();
     if (t.isEmpty) {
       await stop();
+      return;
+    }
+    if (_pending != null) {
+      await _answerPending(t);
       return;
     }
     if (handsFree && CommandService.isStop(t)) {
@@ -313,6 +345,11 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       await voice.speak(cmdReply, rate: _rate, pitch: _pitch);
       if (_cancelled) return;
+      if (SocialService.needsConfirm(cmdReply)) {
+        _pending = cmd;
+        await _listen();
+        return;
+      }
       try {
         await cmd.run();
       } catch (_) {
@@ -349,6 +386,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> stop() async {
     _cancelled = true;
+    _pending = null;
     _wakeActive = false;
     await voice.stopAll();
     orb = OrbState.idle;
