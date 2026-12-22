@@ -180,7 +180,7 @@ class HomeScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (final t in const ['Aaj ka mausam', 'Joke sunao']) ...[
+              for (final t in const ['Ek kahani sunao', 'Joke sunao']) ...[
                 GlassPill(
                   onTap: () => _ask(context, t),
                   child: Row(
