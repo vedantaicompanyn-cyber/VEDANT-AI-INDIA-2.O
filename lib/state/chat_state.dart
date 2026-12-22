@@ -118,6 +118,7 @@ class ChatState extends ChangeNotifier {
   }
 
   void newChat() {
+    if (loading) return;
     if (messages.isNotEmpty) {
       final first = messages.firstWhere((m) => m.isUser,
           orElse: () => messages.first);
