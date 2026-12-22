@@ -77,6 +77,9 @@ class SocialService {
 
   static bool _has(String t, List<String> w) => w.any(t.contains);
 
+  static bool needsConfirm(String reply) =>
+      reply.endsWith('Haan ya cancel bolo.');
+
   static _App? _appIn(String t) {
     final flat = t.replaceAll(' ', '');
     for (final a in _apps) {
@@ -94,6 +97,10 @@ class SocialService {
     final num = _number(t);
 
     if (app?.name == 'WhatsApp' && num != null) return _whatsappChat(t, num);
+    if (app?.name == 'WhatsApp' && num == null) {
+      final c = _whatsappByName(t);
+      if (c != null) return c;
+    }
 
     if (num != null &&
         _has(t, ['call', 'कॉल', 'फोन', 'phone', 'dial', 'milao', 'मिलाओ'])) {
@@ -256,9 +263,46 @@ class SocialService {
     return ClockCmd(
         msg.isEmpty
             ? 'WhatsApp par chat khol raha hoon.'
-            : 'WhatsApp chat khol raha hoon, message likha hua hai, bhejna aapko hoga.',
+            : 'Is number par ye message likhun: $msg. Haan ya cancel bolo.',
         () async {
       await _view(url, 'com.whatsapp');
+    });
+  }
+
+  static ClockCmd? _whatsappByName(String t) {
+    final m = RegExp(r'^(.+?)\s+(?:ko|को)\s+(.*)$').firstMatch(t);
+    if (m == null) return null;
+    final name = _stripWords(m.group(1)!, _callFiller);
+    final mm = RegExp(r'(?:message|msg|likho|मैसेज|लिखो)\s+(.+)$')
+        .firstMatch(m.group(2)!);
+    if (name.isEmpty || mm == null) return null;
+    final msg = mm
+        .group(1)!
+        .replaceFirst(RegExp(r'^(bhejo|bhej do|भेजो|karo|कर दो|ki)\s+'), '')
+        .trim();
+    if (msg.isEmpty) return null;
+    return ClockCmd(
+        '$name ko WhatsApp par ye message likhun: $msg. Haan ya cancel bolo.',
+        () async {
+      String? number;
+      try {
+        final st =
+            await FlutterContacts.permissions.request(PermissionType.read);
+        if (st == PermissionStatus.granted) {
+          final list = await FlutterContacts.getAll(
+            properties: {ContactProperty.name, ContactProperty.phone},
+          );
+          number = _findNumber(list, name);
+        }
+      } catch (_) {}
+      if (number == null) {
+        await _open(_apps[3]);
+        return;
+      }
+      var n = number.replaceAll(RegExp(r'[^\d]'), '');
+      if (n.length == 10) n = '91$n';
+      await _view(
+          'https://wa.me/$n?text=${Uri.encodeComponent(msg)}', 'com.whatsapp');
     });
   }
 
