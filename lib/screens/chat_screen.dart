@@ -34,7 +34,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _ctrl.text).trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || context.read<ChatState>().loading) return;
     _ctrl.clear();
     final f = context.read<ChatState>().sendMessage(text);
     _down();
@@ -240,7 +240,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       const SizedBox(height: 20),
                       Row(children: [
-                        _suggest('Aaj ka mausam', Icons.wb_sunny_outlined, a.c1),
+                        _suggest('Ek kahani sunao', Icons.menu_book_outlined, a.c1),
                         const SizedBox(width: 10),
                         _suggest('Joke sunao', Icons.sentiment_very_satisfied,
                             a.c2),
