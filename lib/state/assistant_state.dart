@@ -8,6 +8,7 @@ import '../services/phone_service.dart';
 import '../services/social_service.dart';
 import '../services/voice_service.dart';
 import 'chat_state.dart';
+import 'voice_studio.dart';
 
 enum OrbState { idle, listening, thinking, speaking }
 
@@ -16,6 +17,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     chat.addListener(_syncVoice);
     _syncVoice();
+    VoiceStudio.instance.cfg('jarvis'); // saved awaaz pehle se load ho jaaye
     _load();
   }
 
@@ -49,6 +51,17 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
 
   double get _rate => VoiceProfile.of(chat.agent).applyRate(chat.rate);
   double get _pitch => VoiceProfile.of(chat.agent).applyPitch(chat.pitch);
+
+  /// Voice Studio me chuni awaaz Jarvis aur Friday par lagti hai.
+  Future<void> _say(String text) {
+    final slot = VoiceStudio.slotForAgent(chat.agent);
+    if (slot == null) {
+      return voice.speak(text, rate: _rate, pitch: _pitch);
+    }
+    final c = VoiceStudio.instance.cfg(slot);
+    return voice.speak(text,
+        rate: c.rate, pitch: c.pitch, voiceName: c.voice);
+  }
 
   void _syncVoice() {
     final n = chat.agent.name.toLowerCase();
@@ -230,7 +243,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     orb = OrbState.speaking;
     transcript = g;
     notifyListeners();
-    await voice.speak(g, rate: _rate, pitch: _pitch);
+    await _say(g);
     if (_cancelled) return;
     await _listen();
   }
@@ -303,7 +316,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     orb = OrbState.speaking;
     transcript = msg;
     notifyListeners();
-    await voice.speak(msg, rate: _rate, pitch: _pitch);
+    await _say(msg);
     if (isYes && !_cancelled) {
       try {
         await cmd.run();
@@ -343,7 +356,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
       orb = OrbState.speaking;
       transcript = cmdReply;
       notifyListeners();
-      await voice.speak(cmdReply, rate: _rate, pitch: _pitch);
+      await _say(cmdReply);
       if (_cancelled) return;
       if (SocialService.needsConfirm(cmdReply)) {
         _pending = cmd;
@@ -357,7 +370,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
         transcript = msg;
         orb = OrbState.speaking;
         notifyListeners();
-        await voice.speak(msg, rate: _rate, pitch: _pitch);
+        await _say(msg);
       }
       await stop();
       return;
@@ -374,7 +387,7 @@ class AssistantState extends ChangeNotifier with WidgetsBindingObserver {
     transcript = reply;
     notifyListeners();
 
-    await voice.speak(reply, rate: _rate, pitch: _pitch);
+    await _say(reply);
     if (_cancelled) return;
 
     if (handsFree) {
