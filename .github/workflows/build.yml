@@ -30,6 +30,16 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # Har build par same signing key, taaki naya APK purane ke upar install ho
+      - name: Fixed keystore lagao
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          fi
+
       - name: Android platform banao
         run: |
           flutter create --platforms=android --project-name jarvis_app .
@@ -243,15 +253,12 @@ jobs:
                   print('patched', p)
           EOF
 
-      - name: Media package jodo
-        run: flutter pub add flutter_media_controller
-
       - run: flutter pub get
 
       - name: APK build (3 koshishein)
         run: |
           for i in 1 2 3; do
-            flutter build apk --release --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY }}" && exit 0
+            flutter build apk --release && exit 0
             echo "Koshish $i fail hui, 60 second baad dobara..."
             sleep 60
           done
