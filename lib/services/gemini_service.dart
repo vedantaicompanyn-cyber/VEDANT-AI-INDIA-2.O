@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'api_key.dart';
+import 'error_text.dart';
 
 class GeminiService {
-  static const _apiKey = String.fromEnvironment('GEMINI_API_KEY');
   static const model = 'gemini-3.5-flash-lite';
 
   static const List<String> models = [
@@ -14,6 +15,9 @@ class GeminiService {
     'gemini-flash-latest',
   ];
 
+  /// Pichli request fail hui ya nahi.
+  bool failed = false;
+
   static String? _good;
   static String get current => _good ?? model;
 
@@ -21,8 +25,9 @@ class GeminiService {
       code == 404 || code == 408 || code == 429 || code >= 500;
 
   Future<String> _post(Map<String, dynamic> body, int timeoutSec) async {
-    if (_apiKey.isEmpty) {
-      return 'API key set nahi hai (GEMINI_API_KEY secret check karo).';
+    failed = true;
+    if (ApiKey.value.isEmpty) {
+      return 'API key set nahi hai. Settings me Gemini API key daalo.';
     }
 
     final order = <String>[
@@ -40,13 +45,13 @@ class GeminiService {
             .post(uri,
                 headers: {
                   'Content-Type': 'application/json',
-                  'x-goog-api-key': _apiKey,
+                  'x-goog-api-key': ApiKey.value,
                 },
                 body: jsonEncode(body))
             .timeout(Duration(seconds: timeoutSec));
 
         if (res.statusCode != 200) {
-          lastError = 'Error ${res.statusCode}: ${res.body}';
+          lastError = friendlyError('${res.statusCode} ${res.body}');
           if (_retryable(res.statusCode)) {
             if (_good == m) _good = null;
             continue;
@@ -63,6 +68,7 @@ class GeminiService {
               : 'Jawab khaali aaya, dobara try karo.';
         }
         final text = parts
+            .where((p) => p['thought'] != true)
             .map((p) => (p['text'] ?? '').toString())
             .join('')
             .trim();
@@ -71,9 +77,10 @@ class GeminiService {
           continue;
         }
         _good = m;
+        failed = false;
         return text;
       } catch (e) {
-        lastError = 'Network error: $e';
+        lastError = friendlyError(e);
       }
     }
     return lastError;
