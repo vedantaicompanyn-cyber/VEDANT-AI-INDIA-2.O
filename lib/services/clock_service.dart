@@ -26,6 +26,8 @@ class ClockService {
     return null;
   }
 
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
   static ClockCmd? _reminder(String input) {
     const hindiDigits = '०१२३४५६७८९';
     final text = input.trim().replaceAllMapped(
@@ -34,7 +36,7 @@ class ClockService {
         );
 
     final command = RegExp(
-      r'\s+(?:yaad\s+dil(?:ana|ao|a\s*do)|याद\s+दिल(?:ाना|ा\s*दो|ाओ))[.!।]?$',
+      r'[\s,]+(?:yaad\s+dil\w*(?:\s+do)?|याद\s+दिल\S*(?:\s+दो)?)\s*[.!।]?$',
       caseSensitive: false,
     ).firstMatch(text);
     if (command == null) return null;
@@ -44,7 +46,7 @@ class ClockService {
       r'(aaj|आज|kal|कल|parson|parso|परसों|परसो)\s+'
       r'(?:(subah|सुबह|dopahar|दोपहर|shaam|sham|शाम|raat|रात)\s+)?'
       r'(\d{1,2})(?::(\d{2}))?'
-      r'(?:\s*(am|pm))?(?:\s+(?:baje|बजे))?\s+(.+)$',
+      r'(?:\s*(am|pm))?(?:\s+(?:baje|बजे))?[\s,]+(.+)$',
       caseSensitive: false,
     ).firstMatch(body);
 
@@ -103,35 +105,52 @@ class ClockService {
       return help('Ye time nikal gaya hai. Aage ka time bolo.');
     }
 
+    final within24 = start.difference(now) < const Duration(hours: 24);
+    final hh = _two(start.hour);
+    final mm = _two(start.minute);
+
+    Future<void> setAlarm() => AndroidIntent(
+          action: 'android.intent.action.SET_ALARM',
+          arguments: <String, dynamic>{
+            'android.intent.extra.alarm.HOUR': start.hour,
+            'android.intent.extra.alarm.MINUTES': start.minute,
+            'android.intent.extra.alarm.MESSAGE': title,
+            'android.intent.extra.alarm.SKIP_UI': true,
+          },
+        ).launch();
+
+    Future<void> openCalendar() => AndroidIntent(
+          action: 'android.intent.action.INSERT',
+          data: 'content://com.android.calendar/events',
+          arguments: <String, dynamic>{
+            'title': title,
+            'beginTime': start.millisecondsSinceEpoch,
+            'endTime':
+                start.add(const Duration(minutes: 15)).millisecondsSinceEpoch,
+          },
+        ).launch();
+
+    if (within24) {
+      return ClockCmd(
+        'Theek hai, $hh:$mm baje $title ka alarm laga raha hoon.',
+        () async {
+          try {
+            await setAlarm();
+          } catch (_) {
+            try {
+              await openCalendar();
+            } catch (_) {}
+          }
+        },
+      );
+    }
+
     return ClockCmd(
       'Reminder bana raha hoon. Calendar khule to Save dabao.',
       () async {
         try {
-          await AndroidIntent(
-            action: 'android.intent.action.INSERT',
-            data: 'content://com.android.calendar/events',
-            type: 'vnd.android.cursor.dir/event',
-            arguments: <String, dynamic>{
-              'title': title,
-              'beginTime': start.millisecondsSinceEpoch,
-              'endTime': start
-                  .add(const Duration(minutes: 15))
-                  .millisecondsSinceEpoch,
-            },
-          ).launch();
-        } catch (_) {
-          if (start.difference(now).inHours < 24) {
-            await AndroidIntent(
-              action: 'android.intent.action.SET_ALARM',
-              arguments: <String, dynamic>{
-                'android.intent.extra.alarm.HOUR': start.hour,
-                'android.intent.extra.alarm.MINUTES': start.minute,
-                'android.intent.extra.alarm.MESSAGE': title,
-                'android.intent.extra.alarm.SKIP_UI': true,
-              },
-            ).launch();
-          }
-        }
+          await openCalendar();
+        } catch (_) {}
       },
     );
   }
@@ -204,8 +223,8 @@ class ClockService {
       }
     }
 
-    final hh = h.toString().padLeft(2, '0');
-    final mm = min.toString().padLeft(2, '0');
+    final hh = _two(h);
+    final mm = _two(min);
 
     return ClockCmd('Theek hai, $hh:$mm baje ka alarm laga raha hoon.',
         () async {
