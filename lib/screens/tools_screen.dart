@@ -8,6 +8,7 @@ import '../widgets/premium_sheet.dart';
 import 'builder_screen.dart';
 import 'history_screen.dart';
 import 'media_control_screen.dart';
+import 'messages_screen.dart';
 import 'open_apps_screen.dart';
 import 'phone_control_screen.dart';
 import 'vision_screen.dart';
@@ -214,6 +215,9 @@ class ToolsScreen extends StatelessWidget {
         break;
       case 'media':
         page = const MediaControlScreen();
+        break;
+      case 'messages':
+        page = const MessagesScreen();
         break;
       case 'memory':
         page = const MemoryScreen();
