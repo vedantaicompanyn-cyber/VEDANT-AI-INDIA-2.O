@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/agents.dart';
+import '../services/api_key.dart';
 import '../state/assistant_state.dart';
 import '../state/chat_state.dart';
 import '../theme.dart';
@@ -28,6 +29,57 @@ class SettingsScreen extends StatelessWidget {
         ? 'नमस्ते, मैं ${chat.agent.name} हूँ।'
         : 'Hello, I am ${chat.agent.name}.';
     await av.voice.speak(text, rate: chat.rate, pitch: chat.pitch);
+  }
+
+  Future<void> _editKey(BuildContext context) async {
+    final ctrl = TextEditingController(text: ApiKey.value);
+    final key = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Gemini API key'),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          decoration: const InputDecoration(hintText: 'Key yahan paste karo'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(d, ctrl.text),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    if (key == null) return;
+    await ApiKey.save(key);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Key save ho gayi')));
+    }
+  }
+
+  Future<void> _deleteHistory(BuildContext context, ChatState chat) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Saari history delete karein?'),
+        content: const Text('Ye wapas nahi aayegi.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Haan, hatao')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    chat.sessions.toList().forEach(chat.deleteSession);
+    messenger.showSnackBar(
+        const SnackBar(content: Text('History saaf ho gayi')));
   }
 
   Widget _navTile(BuildContext context, IconData icon, String title,
@@ -215,6 +267,19 @@ class SettingsScreen extends StatelessWidget {
                   },
                 ),
               ),
+              _sec('API KEY'),
+              _pad(GlassCard(
+                radius: AppRadius.cardSm,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                onTap: () => _editKey(context),
+                child: ListTile(
+                  leading: Icon(Icons.key_rounded, color: a.c1),
+                  title: Text('Gemini API key',
+                      style: sora(size: 14.5, weight: FontWeight.w600)),
+                  subtitle: const Text('Chat, awaaz aur camera ke liye zaroori'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                ),
+              )),
               _sec('VOICE'),
               _navTile(context, Icons.graphic_eq_rounded, 'Voice Studio',
                   'Jarvis aur Friday ki awaaz chuno', const VoiceStudioScreen(),
@@ -273,11 +338,7 @@ class SettingsScreen extends StatelessWidget {
               _pad(GlassCard(
                 radius: AppRadius.cardSm,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                onTap: () {
-                  chat.sessions.toList().forEach(chat.deleteSession);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('History saaf ho gayi')));
-                },
+                onTap: () => _deleteHistory(context, chat),
                 child: ListTile(
                   leading: const Icon(Icons.delete_sweep_outlined,
                       color: Color(0xFFFF6B7A)),
