@@ -190,6 +190,24 @@ class ClockService {
   }
 
   static ClockCmd? _alarm(String t) {
+    // "10 minute baad alarm" = abhi se 10 minute
+    final rel = RegExp(
+            r'(\d+)\s*(hours?|hr|ghante|ghanta|घंटे|घंटा|minutes?|mins?|minat|मिनट)\s*(?:baad|bad|later|बाद)')
+        .firstMatch(t);
+    final relIn = RegExp(r'\bin\s+(\d+)\s*(hours?|hr|minutes?|mins?)').firstMatch(t);
+    final r = rel ?? relIn;
+    if (r != null) {
+      final n = int.parse(r.group(1)!);
+      final isHour = RegExp(r'^(h|g|घ)').hasMatch(r.group(2)!);
+      final gap = isHour ? Duration(hours: n) : Duration(minutes: n);
+      if (gap >= const Duration(hours: 24)) {
+        return ClockCmd(
+            'Alarm sirf 24 ghante ke andar lag sakta hai.', () async {});
+      }
+      final at = DateTime.now().add(gap);
+      return _setAlarm(at.hour, at.minute);
+    }
+
     final m = RegExp(
             r'(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:baje|बजे|am|pm|a\.m|p\.m)?')
         .firstMatch(t);
@@ -223,6 +241,10 @@ class ClockService {
       }
     }
 
+    return _setAlarm(h, min);
+  }
+
+  static ClockCmd _setAlarm(int h, int min) {
     final hh = _two(h);
     final mm = _two(min);
 
