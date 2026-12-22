@@ -9,9 +9,25 @@ class PhoneService {
   static bool _has(String t, List<String> words) =>
       words.any((w) => t.contains(w));
 
+  static bool _isQuestion(String t) {
+    const q = {
+      'kya', 'kyu', 'kyun', 'kaise', 'kaun', 'kahan', 'what', 'why', 'how',
+      'who', 'where', 'क्या', 'क्यों', 'कैसे', 'कौन', 'कहाँ', 'कहां',
+    };
+    const act = [
+      'karo', 'kar do', 'kardo', 'kholo', 'khol do', 'करो', 'कर दो', 'खोलो',
+    ];
+    final words = t.split(RegExp(r'[\s,.!?।]+'));
+    final asks = words.any(q.contains) || t.startsWith('location of ');
+    return asks && !_has(t, act);
+  }
+
   static ClockCmd? parse(String text) {
     if (!Platform.isAndroid) return null;
     final t = text.toLowerCase();
+
+    // "Bluetooth kya hai?" jaise sawaal AI ke paas jaayein
+    if (_isQuestion(t)) return null;
 
     if (_has(t, ['torch', 'flashlight', 'flash light', 'टॉर्च', 'फ्लैशलाइट'])) {
       return _torch(t);
@@ -82,7 +98,7 @@ class PhoneService {
 
     final pause = (_has(t, ['pause', 'पॉज', 'पाउज']) && n <= 4) ||
         (ctx &&
-            n <= 4 &&
+            n <= 6 &&
             _has(t, ['roko', 'ruko', 'band', 'bandh', 'stop', 'रोक', 'बंद']));
     if (pause) {
       return ClockCmd('Gaana pause kar raha hoon.', () async {
