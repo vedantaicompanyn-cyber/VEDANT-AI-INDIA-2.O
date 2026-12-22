@@ -23,7 +23,10 @@ class VoiceStudioScreen extends StatelessWidget {
             listenable: VoiceStudio.instance,
             builder: (_, __) => ListView(
               padding: const EdgeInsets.fromLTRB(16, 56, 16, 28),
-              children: const [
+              // const nahi: warna slider hilane par card update nahi hota
+              // ignore: prefer_const_constructors
+              children: [
+                // ignore: prefer_const_constructors
                 _SlotCard(
                   slot: 'jarvis',
                   title: 'JARVIS',
@@ -32,7 +35,8 @@ class VoiceStudioScreen extends StatelessWidget {
                   sampleEn: 'Good evening sir. All systems are online.',
                   sampleHi: 'जी सर, सभी सिस्टम चालू हैं।',
                 ),
-                SizedBox(height: 16),
+                const SizedBox(height: 16),
+                // ignore: prefer_const_constructors
                 _SlotCard(
                   slot: 'friday',
                   title: 'FRIDAY',
