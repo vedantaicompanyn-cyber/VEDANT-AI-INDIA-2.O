@@ -6,10 +6,9 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
+import 'api_key.dart';
 
 class VoiceService {
-  static const String _key = String.fromEnvironment('GEMINI_API_KEY');
-
   final SpeechToText _stt = SpeechToText();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
@@ -198,7 +197,7 @@ class VoiceService {
   Future<Uint8List?> _geminiBytes(String text) async {
     final headers = {
       'Content-Type': 'application/json',
-      'x-goog-api-key': _key,
+      'x-goog-api-key': ApiKey.value,
     };
 
     for (final m in ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']) {
@@ -340,7 +339,7 @@ class VoiceService {
 
     final deviceOnly = (voiceName != null && voiceName.isNotEmpty) ||
         !useGemini ||
-        _key.isEmpty ||
+        ApiKey.value.isEmpty ||
         DateTime.now().isBefore(_gemOffUntil);
 
     if (!deviceOnly) {
