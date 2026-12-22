@@ -4,6 +4,7 @@ import 'package:android_intent_plus/flag.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'accessibility_bridge.dart';
 import 'clock_service.dart';
 
 class _App {
@@ -99,6 +100,19 @@ class SocialService {
     final t = text.toLowerCase().trim();
     final app = _appIn(t);
     final num = _number(t);
+
+    if (_has(t, ['accessibility', 'एक्सेसिबिलिटी'])) {
+      return ClockCmd(
+          'Accessibility settings khol raha hoon, VEDANT AI ko ON kar dijiye.',
+          () async {
+        try {
+          await AndroidIntent(
+            action: 'android.settings.ACCESSIBILITY_SETTINGS',
+            flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
+          ).launch();
+        } catch (_) {}
+      });
+    }
 
     if (app?.name == 'WhatsApp' && num != null) return _whatsappChat(t, num);
     if (app?.name == 'WhatsApp' && num == null) {
@@ -270,6 +284,7 @@ class SocialService {
             : 'Is number par ye message likhun: $msg. Haan ya cancel bolo.',
         () async {
       await _view(url, 'com.whatsapp');
+      if (msg.isNotEmpty) await AccessibilityBridge.autoSend();
     });
   }
 
@@ -311,6 +326,7 @@ class SocialService {
       if (n.length == 10) n = '91$n';
       await _view(
           'https://wa.me/$n?text=${Uri.encodeComponent(msg)}', 'com.whatsapp');
+      await AccessibilityBridge.autoSend();
     });
   }
 
