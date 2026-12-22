@@ -8,6 +8,7 @@ import '../widgets/premium_sheet.dart';
 import 'builder_screen.dart';
 import 'history_screen.dart';
 import 'open_apps_screen.dart';
+import 'phone_control_screen.dart';
 import 'vision_screen.dart';
 
 class _T {
@@ -29,8 +30,7 @@ const _vision = _T('vision', 'Camera Vision', 'Photo dikha ke pucho',
     Icons.center_focus_strong_rounded, Color(0xFF45E6A8), Color(0xFFE8C65A),
     pro: true);
 const _phone = _T('phone', 'Phone Control', 'Torch, volume, brightness',
-    Icons.smartphone_rounded, Color(0xFF6FE7FF), Color(0xFF2B8CFF),
-    soon: true);
+    Icons.smartphone_rounded, Color(0xFF6FE7FF), Color(0xFF2B8CFF));
 const _media = _T('media', 'Media Control', 'Play, pause, next',
     Icons.graphic_eq_rounded, Color(0xFFFF6FB5), Color(0xFFFF3D9A),
     soon: true);
@@ -208,6 +208,9 @@ class ToolsScreen extends StatelessWidget {
         break;
       case 'web':
         page = const BuilderScreen(isWeb: true);
+        break;
+      case 'phone':
+        page = const PhoneControlScreen();
         break;
       case 'memory':
         page = const MemoryScreen();
