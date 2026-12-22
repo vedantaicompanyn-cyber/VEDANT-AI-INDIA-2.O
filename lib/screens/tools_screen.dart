@@ -7,6 +7,7 @@ import '../widgets/glass.dart';
 import '../widgets/premium_sheet.dart';
 import 'builder_screen.dart';
 import 'history_screen.dart';
+import 'media_control_screen.dart';
 import 'open_apps_screen.dart';
 import 'phone_control_screen.dart';
 import 'vision_screen.dart';
@@ -32,8 +33,7 @@ const _vision = _T('vision', 'Camera Vision', 'Photo dikha ke pucho',
 const _phone = _T('phone', 'Phone Control', 'Torch, volume, brightness',
     Icons.smartphone_rounded, Color(0xFF6FE7FF), Color(0xFF2B8CFF));
 const _media = _T('media', 'Media Control', 'Play, pause, next',
-    Icons.graphic_eq_rounded, Color(0xFFFF6FB5), Color(0xFFFF3D9A),
-    soon: true);
+    Icons.graphic_eq_rounded, Color(0xFFFF6FB5), Color(0xFFFF3D9A));
 const _msgs = _T('messages', 'Messages', 'SMS, WhatsApp, Instagram',
     Icons.chat_bubble_outline_rounded, Color(0xFF25D366), Color(0xFF128C7E));
 const _memory = _T('memory', 'Smart Memory', 'Yaadein dekho aur mitao',
@@ -211,6 +211,9 @@ class ToolsScreen extends StatelessWidget {
         break;
       case 'phone':
         page = const PhoneControlScreen();
+        break;
+      case 'media':
+        page = const MediaControlScreen();
         break;
       case 'memory':
         page = const MemoryScreen();
