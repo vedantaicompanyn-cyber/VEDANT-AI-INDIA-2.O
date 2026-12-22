@@ -74,7 +74,8 @@ class _BuilderScreenState extends State<BuilderScreen>
     _timer = Timer.periodic(const Duration(seconds: 2), (_) {
       if (mounted && _step < _steps.length - 1) setState(() => _step++);
     });
-    final out = await GeminiService().send(
+    final gemini = GeminiService();
+    final out = await gemini.send(
       history: [
         {'role': 'user', 'text': p}
       ],
@@ -83,6 +84,12 @@ class _BuilderScreenState extends State<BuilderScreen>
     );
     _timer?.cancel();
     if (!mounted) return;
+    if (gemini.failed) {
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(out)));
+      return;
+    }
     final code = _clean(out);
     if (widget.isWeb) _wc?.loadHtmlString(code);
     setState(() {
