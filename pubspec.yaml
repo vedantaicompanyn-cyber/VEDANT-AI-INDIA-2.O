@@ -26,6 +26,7 @@ dependencies:
   volume_controller: ^3.7.1
   flutter_phone_direct_caller: ^2.2.1
   flutter_contacts: ^2.6.4
+  flutter_media_controller: ^1.0.2
 
 dev_dependencies:
   flutter_test:
