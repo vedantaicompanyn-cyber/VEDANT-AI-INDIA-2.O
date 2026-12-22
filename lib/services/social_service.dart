@@ -114,18 +114,34 @@ class SocialService {
       });
     }
 
-    if (app?.name == 'WhatsApp' && num != null) return _whatsappChat(t, num);
+    if (app?.name == 'WhatsApp' && num != null) {
+      return _whatsappChat(text.trim(), num);
+    }
     if (app?.name == 'WhatsApp' && num == null) {
-      final c = _whatsappByName(t);
+      final c = _whatsappByName(text.trim());
       if (c != null) return c;
     }
 
-    if (num != null &&
+    final isMessage = _has(t, ['message', 'msg', 'मैसेज', 'likho', 'लिखो']);
+
+    // "YouTube band karo" par app na khule
+    final closing = RegExp(r'(^|\s)(band|bandh|bund|close|stop|बंद|बन्द)(\s|$)')
+        .hasMatch(t);
+    if (app != null && closing && !isMessage) {
+      // gaana/video ho to media pause (PhoneService) sambhalega
+      if (_has(t, _songWords)) return null;
+      return ClockCmd(
+          '${app.name} ko main band nahi kar sakta, aap khud band kar dijiye.',
+          () async {});
+    }
+
+    if (!isMessage &&
+        num != null &&
         _has(t, ['call', 'कॉल', 'फोन', 'phone', 'dial', 'milao', 'मिलाओ'])) {
       return _call(num);
     }
     final callWord = RegExp(r'(^|\s)(call|कॉल)(\s|$)').hasMatch(t);
-    if (num == null && (_has(t, _callPhrases) || callWord)) {
+    if (!isMessage && num == null && (_has(t, _callPhrases) || callWord)) {
       final name = _stripWords(t, _callFiller);
       if (name.isEmpty) {
         return ClockCmd('Dialer khol raha hoon, number daal lijiye.', () async {
@@ -271,7 +287,9 @@ class SocialService {
     if (n.length == 10) n = '91$n';
 
     String msg = '';
-    final m = RegExp(r'(message|msg|likho|मैसेज|लिखो)\s+(.+)$').firstMatch(t);
+    final m = RegExp(r'(message|msg|likho|मैसेज|लिखो)\s+(.+)$',
+            caseSensitive: false, dotAll: true)
+        .firstMatch(t);
     if (m != null) {
       msg = m.group(2)!.replaceAll(RegExp(r'\d[\d\s\-]{6,}\d'), '').trim();
     }
@@ -289,19 +307,25 @@ class SocialService {
   }
 
   static ClockCmd? _whatsappByName(String t) {
-    final m = RegExp(r'^(.+?)\s+(?:ko|को)\s+(.*)$').firstMatch(t);
+    final m = RegExp(r'^(.+?)\s+(?:ko|को)\s+(.*)$',
+            caseSensitive: false, dotAll: true)
+        .firstMatch(t);
     if (m == null) return null;
-    var raw = m.group(1)!;
+    var raw = m.group(1)!.toLowerCase();
     for (final k in _apps[3].keys) {
       raw = raw.replaceAll(k, ' ');
     }
     final name = _stripWords(raw, _callFiller);
-    final mm = RegExp(r'(?:message|msg|likho|मैसेज|लिखो)\s+(.+)$')
+    final mm = RegExp(r'(?:message|msg|likho|मैसेज|लिखो)\s+(.+)$',
+            caseSensitive: false, dotAll: true)
         .firstMatch(m.group(2)!);
     if (name.isEmpty || mm == null) return null;
     final msg = mm
         .group(1)!
-        .replaceFirst(RegExp(r'^(bhejo|bhej do|भेजो|karo|कर दो|ki)\s+'), '')
+        .replaceFirst(
+            RegExp(r'^(bhejo|bhej do|भेजो|भेज दो|karo|kar do|करो|कर दो|ki|कि)(\s+|$)',
+                caseSensitive: false),
+            '')
         .trim();
     if (msg.isEmpty) return null;
     return ClockCmd(
