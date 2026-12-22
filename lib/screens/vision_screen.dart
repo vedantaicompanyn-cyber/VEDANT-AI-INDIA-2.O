@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +25,12 @@ class _VisionScreenState extends State<VisionScreen> {
     'gemini-3.1-flash-lite',
     'gemini-flash-latest',
   ];
+  static const List<List<String>> _quick = [
+    ['Ye kya hai?', 'Is image me kya hai? Hinglish me batao.'],
+    ['Text padho', 'Is image me jo bhi text likha hai wo padh ke batao.'],
+    ['Hindi me translate', 'Is image ke text ko Hindi me translate karo.'],
+    ['Kya galat hai?', 'Is image me kya galat ya kharab dikh raha hai? Hinglish me batao.'],
+  ];
   static String? _goodModel;
 
   final _picker = ImagePicker();
@@ -37,6 +44,29 @@ class _VisionScreenState extends State<VisionScreen> {
   void dispose() {
     _q.dispose();
     super.dispose();
+  }
+
+  String _mime(String path) {
+    final p = path.toLowerCase();
+    if (p.endsWith('.png')) return 'image/png';
+    if (p.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  String _friendly(int? code, String raw) {
+    if (code == 429) {
+      return 'Gemini ki free limit abhi poori ho gayi hai. Thodi der baad dobara try karo.';
+    }
+    if (code == 401 || code == 403) {
+      return 'API key galat ya band hai.';
+    }
+    if (code == 400) {
+      return 'Request galat gayi. Photo ya sawaal badal ke dekho.';
+    }
+    if (code == null) {
+      return 'Internet ya network me dikkat hai. Connection dekho aur dobara try karo.';
+    }
+    return 'Gemini abhi jawab nahi de paya (error $code).';
   }
 
   Future<void> _pick(ImageSource src) async {
@@ -53,7 +83,7 @@ class _VisionScreenState extends State<VisionScreen> {
     }
   }
 
-  Future<String> _callModel(String model, String b64) async {
+  Future<String> _callModel(String model, String b64, String mime) async {
     final uri = Uri.parse(
         'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent');
     final res = await http
@@ -70,7 +100,7 @@ class _VisionScreenState extends State<VisionScreen> {
                   {'text': _q.text.trim()},
                   {
                     'inline_data': {
-                      'mime_type': 'image/jpeg',
+                      'mime_type': mime,
                       'data': b64,
                     }
                   },
@@ -84,9 +114,18 @@ class _VisionScreenState extends State<VisionScreen> {
       throw _ModelError(res.statusCode, res.body);
     }
     final j = jsonDecode(res.body);
-    final t = j['candidates']?[0]?['content']?['parts']?[0]?['text'];
-    if (t == null) throw _ModelError(204, 'Jawab nahi mila');
-    return t.toString().trim();
+    final parts = j['candidates']?[0]?['content']?['parts'];
+    final buf = StringBuffer();
+    if (parts is List) {
+      for (final p in parts) {
+        if (p is Map && p['thought'] != true && p['text'] != null) {
+          buf.write(p['text']);
+        }
+      }
+    }
+    final t = buf.toString().trim();
+    if (t.isEmpty) throw _ModelError(204, 'Jawab nahi mila');
+    return t;
   }
 
   Future<void> _ask() async {
@@ -101,25 +140,29 @@ class _VisionScreenState extends State<VisionScreen> {
     });
     try {
       final b64 = base64Encode(await _img!.readAsBytes());
+      final mime = _mime(_img!.path);
       final order = <String>[
         if (_goodModel != null) _goodModel!,
         ..._models.where((m) => m != _goodModel),
       ];
-      String? lastErr;
+      int? lastCode;
+      String lastRaw = '';
       String? result;
       for (final m in order) {
         try {
-          result = await _callModel(m, b64);
+          result = await _callModel(m, b64, mime);
           _goodModel = m;
           break;
         } on _ModelError catch (e) {
-          lastErr = 'Error ${e.code}: ${e.body}';
+          lastCode = e.code;
+          lastRaw = e.body;
           if (e.code == 400 || e.code == 401 || e.code == 403) break;
         } catch (e) {
-          lastErr = 'Network error: $e';
+          lastCode = null;
+          lastRaw = '$e';
         }
       }
-      setState(() => _answer = result ?? (lastErr ?? 'Jawab nahi mila'));
+      setState(() => _answer = result ?? _friendly(lastCode, lastRaw));
     } catch (e) {
       setState(() => _answer = 'Error: $e');
     } finally {
@@ -133,6 +176,15 @@ class _VisionScreenState extends State<VisionScreen> {
     final av = context.read<AssistantState>();
     await av.voice.init();
     await av.voice.speak(_answer, rate: chat.rate, pitch: chat.pitch);
+  }
+
+  void _copy() {
+    if (_answer.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: _answer));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Copy ho gaya'), duration: Duration(seconds: 1)),
+    );
   }
 
   @override
@@ -232,7 +284,29 @@ class _VisionScreenState extends State<VisionScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _quick
+                    .map((c) => GestureDetector(
+                          onTap: () => setState(() => _q.text = c[1]),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              color: a.c1.withOpacity(0.12),
+                              border: Border.all(
+                                  color: a.c1.withOpacity(0.4)),
+                            ),
+                            child: Text(c[0],
+                                style: inter(size: 12.5, color: a.c1)),
+                          ),
+                        ))
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
               GlassCard(
                 radius: 22,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -290,6 +364,15 @@ class _VisionScreenState extends State<VisionScreen> {
                           Text('JAWAB',
                               style: label(size: 10, color: a.c1, em: 0.3)),
                           const Spacer(),
+                          Pressable(
+                            minSize: 44,
+                            onTap: _copy,
+                            child: const SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Icon(Icons.copy_rounded, size: 20),
+                            ),
+                          ),
                           Pressable(
                             minSize: 44,
                             onTap: _speak,
