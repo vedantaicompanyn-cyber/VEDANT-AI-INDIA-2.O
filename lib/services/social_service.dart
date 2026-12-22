@@ -84,6 +84,10 @@ class SocialService {
     final flat = t.replaceAll(' ', '');
     for (final a in _apps) {
       for (final k in a.keys) {
+        if (k == 'insta') {
+          if (RegExp(r'(^|\s)insta(\s|$)').hasMatch(t)) return a;
+          continue;
+        }
         if (t.contains(k) || flat.contains(k.replaceAll(' ', ''))) return a;
       }
     }
@@ -272,7 +276,11 @@ class SocialService {
   static ClockCmd? _whatsappByName(String t) {
     final m = RegExp(r'^(.+?)\s+(?:ko|को)\s+(.*)$').firstMatch(t);
     if (m == null) return null;
-    final name = _stripWords(m.group(1)!, _callFiller);
+    var raw = m.group(1)!;
+    for (final k in _apps[3].keys) {
+      raw = raw.replaceAll(k, ' ');
+    }
+    final name = _stripWords(raw, _callFiller);
     final mm = RegExp(r'(?:message|msg|likho|मैसेज|लिखो)\s+(.+)$')
         .firstMatch(m.group(2)!);
     if (name.isEmpty || mm == null) return null;
