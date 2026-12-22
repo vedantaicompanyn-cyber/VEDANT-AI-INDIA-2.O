@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../services/api_key.dart';
 import '../state/assistant_state.dart';
 import '../state/chat_state.dart';
 import '../theme.dart';
@@ -17,7 +18,6 @@ class VisionScreen extends StatefulWidget {
 }
 
 class _VisionScreenState extends State<VisionScreen> {
-  static const String _key = String.fromEnvironment('GEMINI_API_KEY');
   static const List<String> _models = [
     'gemini-3.8-flash',
     'gemini-3.6-flash',
@@ -91,7 +91,7 @@ class _VisionScreenState extends State<VisionScreen> {
           uri,
           headers: {
             'Content-Type': 'application/json',
-            'x-goog-api-key': _key,
+            'x-goog-api-key': ApiKey.value,
           },
           body: jsonEncode({
             'contents': [
@@ -130,8 +130,8 @@ class _VisionScreenState extends State<VisionScreen> {
 
   Future<void> _ask() async {
     if (_img == null || _busy) return;
-    if (_key.isEmpty) {
-      setState(() => _answer = 'GEMINI_API_KEY set nahi hai.');
+    if (ApiKey.value.isEmpty) {
+      setState(() => _answer = 'Settings me Gemini API key daalo.');
       return;
     }
     setState(() {
