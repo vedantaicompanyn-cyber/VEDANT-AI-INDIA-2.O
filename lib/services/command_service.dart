@@ -25,10 +25,6 @@ class CommandService {
     'message', 'msg', 'massage', 'sms', 'text',
     'मैसेज', 'संदेश',
   ];
-  static const _stopWords = [
-    'stop', 'ruko', 'ruk jao', 'band karo', 'bas karo', 'bas',
-    'रुको', 'बंद करो', 'बस',
-  ];
 
   static const _apps = <_AppDef>[
     _AppDef('WhatsApp',
@@ -46,8 +42,14 @@ class CommandService {
 
   static bool isStop(String raw) {
     final t = raw.toLowerCase().trim();
-    if (t.length > 16) return false;
-    return _stopWords.any(t.contains);
+    const stop = {'stop', 'ruko', 'ruk', 'band', 'bas', 'रुको', 'रुक', 'बंद', 'बस'};
+    const filler = {
+      'jao', 'karo', 'ab', 'please', 'jarvis', 'friday', 'vedant',
+      'जाओ', 'करो', 'अब',
+    };
+    final words = t.split(RegExp(r'[\s,.!?।]+')).where((w) => w.isNotEmpty);
+    return words.any(stop.contains) &&
+        words.every((w) => stop.contains(w) || filler.contains(w));
   }
 
   static String _r(bool hindi, String hi, String en) => hindi ? hi : en;
