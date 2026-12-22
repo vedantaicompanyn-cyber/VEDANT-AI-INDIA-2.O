@@ -9,7 +9,10 @@ String friendlyError(Object e) {
   if (s.contains('timeout')) {
     return 'Jawab aane me der lag gayi. Dobara try karo.';
   }
-  if (s.contains('401') || s.contains('403') || s.contains('api key')) {
+  if (s.startsWith('429')) {
+    return 'Gemini ki limit khatam ho gayi. Thodi der baad try karo.';
+  }
+  if (s.startsWith('401') || s.startsWith('403') || s.contains('api key')) {
     return 'API key galat hai ya kaam nahi kar rahi.';
   }
   if (s.contains('404')) {
