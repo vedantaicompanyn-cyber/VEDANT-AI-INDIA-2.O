@@ -70,6 +70,26 @@ jobs:
           open(p, 'w').write(s)
           EOF
 
+      - name: Media listener manifest me jodo
+        run: |
+          python3 - <<'EOF'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          perm = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application'
+          s = s.replace('<application', perm, 1)
+          svc = '''<service
+                  android:name="com.example.flutter_media_controller.MediaNotificationListener"
+                  android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+                  android:exported="false">
+                  <intent-filter>
+                      <action android:name="android.service.notification.NotificationListenerService"/>
+                  </intent-filter>
+              </service>
+          </application>'''
+          s = s.replace('</application>', svc, 1)
+          open(p, 'w').write(s)
+          EOF
+
       - name: Impeller band karo (black screen fix)
         run: |
           python3 - <<'EOF'
@@ -92,6 +112,9 @@ jobs:
                       open(p, 'w').write(s)
                   print('patched', p)
           EOF
+
+      - name: Media package jodo
+        run: flutter pub add flutter_media_controller
 
       - run: flutter pub get
 
